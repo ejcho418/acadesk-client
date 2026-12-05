@@ -15,12 +15,12 @@ export const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 export const sumBy = <T,>(arr: T[], f: (x: T) => number) => arr.reduce((a, x) => a + f(x), 0);
 export const KIND_NAME: Record<PayKind, string> = { edu: '교육비', book: '교재비', extra: '기타' };
 
-// 청구서 발행일 = 매월 마지막 월요일의 다음 날. 납부 기한은 발행일 + 설정한 일수.
+// 청구서 발행일 = 매월 마지막 월요일. 납부 기한은 발행일 + 설정한 일수.
 export const lastMonday = (y: number, m0: number) => { const d = new Date(y, m0 + 1, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; };
-export const issueDate = (ym: string) => { const [y = 0, m = 1] = ym.split('-').map(Number); return ymd(addDays(lastMonday(y, m - 1), 1)); };
+export const issueDate = (ym: string) => { const [y = 0, m = 1] = ym.split('-').map(Number); return ymd(lastMonday(y, m - 1)); };
 export const isIssueDay = (ds: string) => { const m = ds.slice(0, 7); return [shiftM(m, -1), m].some((x) => issueDate(x) === ds); };
 export const dueOf = (issue: string, days: number) => ymd(addDays(parseYmd(issue), days));
-// 발행일(마지막 월요일 다음 날) 전에는 이번 달 수납을 확인하고, 그날부터는 다음 달 청구를 봅니다.
+// 발행일(마지막 월요일) 전에는 이번 달 수납을 확인하고, 그날부터는 다음 달 청구를 봅니다.
 export const defaultInvoiceMonth = () => (ymd(new Date()) >= issueDate(curM()) ? billM() : curM());
 
 // 청구서 한 달치를 줄(교육비·교재비·기타 청구 한 건씩)로 풀어 냅니다. 서버의 /lines와 같은 규칙입니다.

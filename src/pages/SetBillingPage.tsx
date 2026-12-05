@@ -58,7 +58,7 @@ export default function SetBillingPage() {
         <span className="unit"><input className="in sm" id="b-rate" type="number" min={0} max={100} value={rate} onChange={(e) => setRate(e.target.value)} /><span>%</span></span></div></div></section>
     <section className="card"><h2>청구서</h2>
       <div className="fields"><div className="two">
-        <div className="fld"><label>청구서 발행일</label><div style={{ padding: '9px 0', color: 'var(--ink)' }}>매월 마지막 월요일의 다음 날</div></div>
+        <div className="fld"><label>청구서 발행일</label><div style={{ padding: '9px 0', color: 'var(--ink)' }}>매월 마지막 월요일</div></div>
         <div className="fld"><label htmlFor="b-due">납부 기한</label>
           <select className="in" id="b-due" value={due} onChange={(e) => setDue(+e.target.value)}>{DUE.map((d) => <option key={d} value={d}>청구 후 {d}일</option>)}</select></div>
         <div className="fld"><label htmlFor="b-start">청구 시작 월<Tip label="청구 시작 월">이 달부터 청구서가 만들어져요. 그 전 달은 미납으로 잡히지 않아요.</Tip></label>
