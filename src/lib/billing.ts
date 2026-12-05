@@ -35,10 +35,14 @@ export function billLines(bills: Bill[]): PayLine[] {
   return out;
 }
 
-// 결제선생 문구: @익월@ 자리에 청구하는 달이 들어가고, 교재비 문구에는 교재 목록이 붙습니다.
+// 결제선생 문구: @익월@ 자리에 청구하는 달이, @교재목록@ 자리에 "교재명 : 금액원" 목록이 들어갑니다.
+// 교재비 문구에 @교재목록@ 가 없으면 문구 끝에 빈 줄을 두고 목록을 붙입니다.
+export const BOOK_LIST_TAG = '@교재목록@';
 export function messageText(template: string, month: string, items: { label: string; amount: number }[] | null) {
   const head = template.replace(/@익월@/g, `${+month.slice(5)}월`);
-  return items ? `${head}\n\n${items.map((x) => `${x.label} : ${x.amount.toLocaleString('ko-KR')}원`).join('\n')}` : head;
+  if (!items) return head.split(BOOK_LIST_TAG).join('').trimEnd();
+  const list = items.map((x) => `${x.label} : ${x.amount.toLocaleString('ko-KR')}원`).join('\n');
+  return head.includes(BOOK_LIST_TAG) ? head.split(BOOK_LIST_TAG).join(list) : `${head}\n\n${list}`;
 }
 
 // 수납 방식 라벨용 짧은 날짜 "12/3"

@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import StudentDialog from '../components/StudentDialog';
 import StudentName from '../components/StudentName';
 import { MonthSelect, Pills, SearchBox } from '../components/payUi';
 import { useInvoices, usePayMutation, usePaySettings } from '../hooks/usePayments';
-import { billM, messageText, monthChoices, won } from '../lib/billing';
+import { BOOK_LIST_TAG, billM, messageText, monthChoices, won } from '../lib/billing';
 import { paymentsApi } from '../services/paymentsApi';
 import { messageOf } from '../utils/errorMessage';
 
@@ -31,6 +31,12 @@ export default function PayMessagePage() {
   const tpl = settings.data?.templates[kind] ?? '';
   const [draft, setDraft] = useState('');
   const [hint, setHint] = useState('');
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  const insertTag = (tag: string) => {
+    const el = taRef.current, at = el?.selectionStart ?? draft.length, to = el?.selectionEnd ?? at;
+    setDraft(draft.slice(0, at) + tag + draft.slice(to)); setHint('');
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + tag.length, at + tag.length); });
+  };
   useEffect(() => { setDraft(tpl); }, [tpl]);
   useEffect(() => { setHint(''); }, [kind]);
 
@@ -60,7 +66,11 @@ export default function PayMessagePage() {
       <Pills label="청구서 종류" value={kind} onChange={setKind} options={[['edu', '교육비'], ['book', '교재비']]} /><SearchBox id="msQ" value={q} onChange={setQ} /></div>
     <section className="card tmpl" style={{ marginBottom: 18 }}><h2>문구 틀</h2>
       <label className="lbl" htmlFor="tplT" style={{ fontSize: 14, color: 'var(--ink-soft)' }}>{KN} 청구서 문구</label>
-      <textarea id="tplT" rows={3} value={draft} maxLength={2000} onChange={(e) => { setDraft(e.target.value); setHint(''); }} />
+      <textarea id="tplT" ref={taRef} rows={kind === 'book' ? 5 : 3} value={draft} maxLength={2000} onChange={(e) => { setDraft(e.target.value); setHint(''); }} />
+      <div className="tagrow"><span className="muted">누르면 커서 자리에 넣어요</span>
+        <button type="button" className="tagbtn" id="tagMonth" onClick={() => insertTag('@익월@')}>@익월@ <small>청구 월</small></button>
+        {kind === 'book' && <button type="button" className="tagbtn" id="tagBooks" onClick={() => insertTag(BOOK_LIST_TAG)}>@교재목록@ <small>교재명 : 금액원</small></button>}</div>
+      {kind === 'book' && <p className="hintd" style={{ margin: '4px 0 10px' }}>{draft.includes(BOOK_LIST_TAG) ? '@교재목록@ 자리에 학생마다 받을 교재가 한 줄씩 들어갑니다.' : '@교재목록@ 를 넣지 않으면 문구 맨 끝에 교재 목록(교재명 : 금액원)이 자동으로 붙습니다.'}</p>}
       <div className="row"><button className="btn sm" id="tplSave" type="button" disabled={!draft.trim() || saveTpl.isPending} onClick={() => saveTpl.mutate()}>문구 저장</button>
         <button className="btn ghost sm" id="tplReset" type="button" disabled={resetTpl.isPending} onClick={() => resetTpl.mutate()}>처음 문구로</button>
         <span className="hintd" role="status">{hint}</span></div></section>

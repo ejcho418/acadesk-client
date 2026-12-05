@@ -878,3 +878,8 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 13px; color
 .tbl tr.subrow .sublab { font-size: 12px; font-weight: 700; color: var(--ink-soft); margin-right: 8px; }
 .tbl tr.subrow .tag { margin-right: 6px; }
 .tbl tr.subrow .small.inl { display: inline; margin-left: 4px; }
+
+.tagrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 6px; font-size: 13px; }
+.tagbtn { border: 1px solid var(--line); background: var(--white); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.tagbtn small { font-weight: 400; color: var(--ink-soft); margin-left: 4px; }
+.tagbtn:hover { border-color: var(--blue); background: var(--sky); }
