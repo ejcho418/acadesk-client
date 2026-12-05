@@ -17,7 +17,7 @@ type Row = ProgressEntry;
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
 const who = (c: ProgressSession) => c.teachers.map((t) => t.name).join(' & ') || '담당 미정';
 
-// 진도 입력: 수업 후 학생별로 출결·교재·진도·숙제·메모를 기록합니다. 날짜를 고르면 그날 수업이 있는 반이 나옵니다.
+// 진도 입력: 수업 후 학생별로 출결·교재·진도·숙제·메모를 기록합니다. 날짜를 고르면 그날 수업이 반·시간(3:30·5:00 …)별로 나뉘어 나옵니다.
 export default function ProgressPage() {
   const { user } = useAuth();
   const mgmt = isManager(user);
@@ -48,7 +48,7 @@ export default function ProgressPage() {
         {weekend ? '주말이라 수업이 없어요.' : `${mdLabel(date)}에는 ${mgmt && only ? '내가 맡은 ' : ''}수업이 없어요.`}
         {mgmt && only && !weekend && <> <button type="button" className="pbtn" onClick={() => setOnly(false)}>전체 반 보기</button></>}
       </div>}
-      {q.data?.map((c) => <SessionCard key={`${date}|${c.classId}|${c.savedAt ?? ''}`} date={date} s={c} onOpen={setOpen} />)}
+      {q.data?.map((c) => <SessionCard key={`${date}|${c.classId}|${c.rowId}|${c.savedAt ?? ''}`} date={date} s={c} onOpen={setOpen} />)}
     </div>
     {open !== null && <StudentDialog id={open} onClose={() => setOpen(null)} />}
   </>;
@@ -91,7 +91,7 @@ function SessionCard({ date, s, onOpen }: { date: string; s: ProgressSession; on
     onClick={(e) => openPicker(e.currentTarget, value, apply)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPicker(e.currentTarget, value, apply); } }} />;
 
   return <section className="dcard pgc">
-    <div className="dh"><h2>{s.first} · {s.days} · {s.room}</h2><span className="muted">{who(s)} · 학생 {s.students.length}명</span>
+    <div className="dh"><h2>{[s.first, s.days, s.room].filter(Boolean).join(' · ')}</h2><span className="muted">{who(s)} · 학생 {s.students.length}명</span>
       {s.savedAt && <span className="badge soft" style={{ background: '#E6F4EC', color: '#1d6b43' }}>저장됨 {timeOf(s.savedAt)}</span>}</div>
     <div className="pgfill"><b>한 번에 채우기</b>
       {bookInput(all.book, '반 전체 교재', (n) => setAll((p) => ({ ...p, book: n })), { 'data-all': 'book' })}

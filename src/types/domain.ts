@@ -188,7 +188,7 @@ export interface TeacherItem { id: number; name: string; title: string; isActive
 export interface ProgressEntry { att: '' | '지각' | '결석'; book: string; range: string; hw: string; memo: string }
 export interface ProgressStudent { id: number; name: string; school: string; grade: string; level: Level; record: ProgressEntry; prev: { date: string; book: string; range: string } | null }
 export interface ProgressSession {
-  classId: number; days: string; room: string; teachers: TeacherRef[]; mine: boolean;
+  classId: number; rowId: number; days: string; room: string; teachers: TeacherRef[]; mine: boolean;
   first: string; saved: boolean; savedAt: string | null; students: ProgressStudent[];
 }
 export interface ProgressHistory extends ProgressEntry { date: string; classId: number; days: string; room: string }
