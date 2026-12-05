@@ -31,6 +31,10 @@ function useStored<T>(key: string, init: T) {
   return [v, set] as const;
 }
 
+// 달력 칸과 D-day 칸의 시험 이름: '매탄고1', 시험기간이 같은 학년이 여러 개면 '매탄고1,2,3'
+const gradeNo = (g: string) => g.replace(/^[초중고]/, '');
+const gradesLabel = (school: string, grades: string[]) => `${school}${[...new Set(grades.map(gradeNo))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).join(',')}`;
+const samePeriod = (a: ExamSchedule, b: ExamSchedule) => a.school === b.school && a.startDate === b.startDate && a.endDate === b.endDate && a.examKind === b.examKind;
 const examDays = (e: ExamSchedule) => { const out: string[] = []; for (let d = parseYmd(e.startDate); ymd(d) <= e.endDate && out.length < 31; d = addDays(d, 1)) out.push(ymd(d)); return out; };
 const noYoil = (s: string) => mdLabel(s).replace(/ \(.\)/, '');
 
@@ -115,7 +119,7 @@ export default function HomePage() {
     const ev: Ev[] = [];
     if (layer.exam) examList.filter((e) => grade === 'all' || e.grade === grade).forEach((e) => {
       const days = examDays(e), i = days.indexOf(ds);
-      if (i >= 0) ev.push({ k: ds === e.englishDate ? 'eng' : 'exam', label: ds === e.englishDate ? `영어 ${e.school}` : e.school, exam: e, n: i + 1, total: days.length });
+      if (i >= 0) ev.push({ k: ds === e.englishDate ? 'eng' : 'exam', label: ds === e.englishDate ? `영어 ${gradesLabel(e.school, [e.grade])}` : gradesLabel(e.school, [e.grade]), exam: e, n: i + 1, total: days.length });
     });
     if (layer.bill && mg) {
       if (isIssueDay(ds)) ev.push({ k: 'bill', label: '청구서 발행' });
@@ -124,6 +128,23 @@ export default function HomePage() {
     if (layer.hol && HOLIDAYS[ds]) ev.push({ k: 'hol', label: HOLIDAYS[ds]! });
     if (layer.mine) custom.forEach((c, i) => { if (c.d === ds) ev.push({ k: 'mine', label: c.t, ci: i }); });
     return ev;
+  };
+  // 달력 칸에서는 같은 날 같은 학교의 시험이 시험기간(영어 시험일은 같은 날)이 같으면 한 줄로 합칩니다.
+  const calEvents = (ds: string): Ev[] => {
+    const ev = eventsOn(ds), out: Ev[] = [], groups = new Map<string, { ev: Ev; grades: string[] }>();
+    for (const e of ev) {
+      if (!e.exam) { out.push(e); continue; }
+      const x = e.exam, key = [e.k, x.school, e.k === 'eng' ? ds : `${x.startDate}~${x.endDate}|${x.examKind}`].join('|');
+      let g = groups.get(key);
+      if (!g) { g = { ev: e, grades: [] }; groups.set(key, g); out.push(e); }
+      g.grades.push(x.grade);
+    }
+    return out.map((e) => {
+      if (!e.exam) return e;
+      const key = [e.k, e.exam.school, e.k === 'eng' ? ds : `${e.exam.startDate}~${e.exam.endDate}|${e.exam.examKind}`].join('|');
+      const label = gradesLabel(e.exam.school, groups.get(key)!.grades);
+      return { ...e, label: e.k === 'eng' ? `영어 ${label}` : label };
+    });
   };
   const first = new Date(y, m, 1), start = addDays(first, -first.getDay());
   const cells: { d: Date; ds: string }[] = [];
@@ -153,7 +174,7 @@ export default function HomePage() {
       <span className="sub2">{todayMine.data?.length ? `${todayMine.data.length}개 반` : '오늘 맡은 수업이 없어요'}</span></Link>,
     mine: <div className="tile" key="mine"><small>내 담당 학생</small><b>{myIds.size}<em>명</em></b><span className="sub2">내가 맡은 반 기준</span></div>,
     exam: nextExam
-      ? <button className="tile" type="button" key="exam" onClick={() => jump(nextExam.startDate)}><small>다가오는 시험</small><b>D-{dday}</b><span className="sub2">{nextExam.school} · {noYoil(nextExam.startDate)} 시작</span></button>
+      ? <button className="tile" type="button" key="exam" onClick={() => jump(nextExam.startDate)}><small>다가오는 시험</small><b>D-{dday}</b><span className="sub2">{gradesLabel(nextExam.school, examList.filter((x) => samePeriod(x, nextExam)).map((x) => x.grade))} · {noYoil(nextExam.startDate)} 시작</span></button>
       : <div className="tile" key="exam"><small>다가오는 시험</small><b>-</b></div>,
     unpaid: <Link className={`tile${unpaid.length ? ' alert' : ''}`} key="unpaid" to="/payments/unpaid"><small>이번 달 미납</small><b>{unpaid.length}<em>명</em></b><span className="sub2">{won(unpaidSum)} · 교육비·교재비 포함</span></Link>,
     undone: <Link className="tile" key="undone" to="/materials/handout"><small>내신 교재 미배부</small><b>{undone}<em>건</em></b></Link>,
@@ -175,7 +196,7 @@ export default function HomePage() {
     <div className="cal" role="grid">
       {WD_KO.map((w) => <div className="wd" key={w}>{w}</div>)}
       {cells.map(({ d, ds }) => {
-        const ev = eventsOn(ds), shown = ev.slice(0, 3), more = ev.length - shown.length;
+        const ev = calEvents(ds), shown = ev.slice(0, 3), more = ev.length - shown.length;
         return <button key={ds} type="button" data-d={ds} className={`day${d.getMonth() !== m ? ' out' : ''}${ds === todayS ? ' today' : ''}${ds === sel ? ' sel' : ''}${HOLIDAYS[ds] ? ' hol' : ''}`}
           aria-label={`${mdLabel(ds)} 일정 ${ev.length}개`} aria-current={ds === sel ? 'date' : undefined} onClick={() => pick(ds)}>
           <span className="dn">{d.getDate()}</span>
