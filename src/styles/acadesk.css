@@ -824,3 +824,15 @@ button.kchip:hover { outline: 2px solid var(--blue); }
 .Toastify__toast--info .Toastify__toast-icon svg { fill: #9CD7FF; }
 .Toastify__toast--warning .Toastify__toast-icon svg { fill: #FFC46B; }
 @media (max-width: 600px) { .Toastify__toast-container--bottom-center { bottom: 12px; } }
+
+/* 일반 교재 배부(학생별) */
+.hchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.hchip { flex: none; white-space: nowrap; display: inline-flex; align-items: center; height: 30px; border-radius: 999px; background: #FFF1E8; color: #B4521B; font-size: 13.5px; overflow: hidden; }
+.hchip.got { background: #E9F6EE; color: #2E7D4F; }
+.hchip > button { height: 100%; font: inherit; color: inherit; }
+.hchip .hg { padding: 0 6px 0 12px; display: inline-flex; align-items: center; gap: 5px; }
+.hchip .hg:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hchip .rm { width: 26px; opacity: .6; font-size: 12px; }
+.hchip .rm:hover { opacity: 1; color: var(--red); }
+.bulkbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; border-radius: 12px; background: var(--sky); font-size: 14px; }
+.bulkbar b { font-weight: 700; }

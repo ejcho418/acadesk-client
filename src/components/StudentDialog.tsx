@@ -133,7 +133,7 @@ function PayPanel({ s }: { s: Student }) {
 function MatPanel({ q, go }: { q: { data?: StudentMaterials; isLoading: boolean; isError: boolean; error: unknown }; go: (to: string) => void }) {
   if (q.isLoading) return <p className="muted">불러오는 중...</p>;
   if (q.isError) return <p className="empty" role="alert">{messageOf(q.error)}</p>;
-  const reg = (q.data?.regular ?? []).filter((c) => c.books.length);
+  const reg = q.data?.regular ?? [];
   const exam = q.data?.exam ?? [];
   if (!reg.length && !exam.length) return <p className="muted" style={{ margin: 0 }}>배부할 교재가 아직 정해지지 않았어요.</p>;
   const terms = [...new Set(exam.map((e) => e.term))];
@@ -151,12 +151,9 @@ function MatPanel({ q, go }: { q: { data?: StudentMaterials; isLoading: boolean;
         {cats.map((c) => { const [kind = '', cat = ''] = c.split('|'); return <div className="cat" key={c}><b>{multi ? `${kind} · ${cat}` : cat}</b><div className="cellmats">{list.filter((e) => `${e.rangeKind}|${e.category}` === c).map((e) => book(e.book, e.done))}</div></div>; })}
         <p className="note">{done}/{list.length}권 받았어요.</p></section>;
     })}
-    {reg.map((c) => {
-      const done = c.books.filter((b) => b.done).length;
-      return <section key={c.classId}><h4>일반 수업 · {c.className} <small>{done}/{c.books.length}권 받았어요</small></h4>
-        <div className="cat"><div className="cellmats">{c.books.map((b) => book(b, b.done))}</div></div>
-        <p className="note"><a href="#/classes/regular/handout" onClick={(e) => { e.preventDefault(); go('/classes/regular/handout'); }}>교재 배부 체크에서 바꾸기 →</a></p></section>;
-    })}
+    {reg.length > 0 && <section><h4>일반 수업 <small>{reg.filter((r) => r.done).length}/{reg.length}권 받았어요</small></h4>
+      <div className="cat"><div className="cellmats">{reg.map((r) => book(r.book, r.done))}</div></div>
+      <p className="note"><a href="#/classes/regular/handout" onClick={(e) => { e.preventDefault(); go('/classes/regular/handout'); }}>교재 배부 체크에서 바꾸기 →</a></p></section>}
   </div>;
 }
 

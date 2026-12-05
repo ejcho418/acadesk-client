@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { booksApi } from '../services/booksApi';
 import { useAuth } from '../contexts/AuthContext';
-import { useBooks, useExamNow } from '../hooks/useMaterials';
+import { useBooks, useRecipients } from '../hooks/useMaterials';
 import { isManager } from '../utils/roles';
 import BookTree from '../components/BookTree';
 import BookEditDialog from '../components/BookEditDialog';
@@ -12,7 +12,7 @@ import StudentName from '../components/StudentName';
 import { useBookTypes } from '../hooks/useAcademy';
 import { buildTree, formatOf, inPath, isSite, pathOf, priceOf, targetOf } from '../lib/books';
 import { messageOf } from '../utils/errorMessage';
-import type { Book, ExamStatus } from '../types/domain';
+import type { Book } from '../types/domain';
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 type KindFilter = '사이트교재' | '정규발행교재' | 'all';
@@ -30,8 +30,7 @@ export default function BookListPage() {
   const books = useBooks();
   const baseTypes = useBookTypes();
   const typeList = useMemo(() => [...new Set([...baseTypes, ...(books.data ?? []).map((b) => b.type).filter(Boolean)])], [baseTypes, books.data]);
-  const { now } = useExamNow();
-  const status = useQuery({ queryKey: ['handouts', 'status', now], queryFn: () => booksApi.examStatus(now ?? undefined), enabled: now !== null });
+  const { all: recipients } = useRecipients();
   const pickId = Number(params.bookId) || 0;
   const all = useMemo(() => books.data ?? [], [books.data]);
   const pick = all.find((b) => b.id === pickId);
@@ -56,11 +55,6 @@ export default function BookListPage() {
     return next;
   }, [open, curPath]);
 
-  const recipients = useMemo(() => {
-    const m = new Map<number, ExamStatus['books'][number]['students']>();
-    status.data?.books.forEach((b) => m.set(b.bookId, b.students));
-    return m;
-  }, [status.data]);
   const progress = (b: Book) => { const r = recipients.get(b.id) ?? []; return { n: r.length, d: r.filter((x) => x.done).length }; };
 
   const matches = (b: Book) => {
@@ -127,8 +121,8 @@ export default function BookListPage() {
     {pick && <div className="detail"><Link className="close" to="/materials/stock">닫기</Link>
       <h3>{pick.name}{mgmt && <> <button className="btn ghost" type="button" style={{ height: 32, padding: '0 12px', fontSize: 13, marginLeft: 8 }} onClick={() => setEditing(pick)}>수정</button></>}</h3>
       <div className="meta">{metaOf(pick)} · {formatOf(pick)}{pick.paperCount ? ` (종이 ${pick.paperCount}권)` : ''}{mgmt && priceOf(pick) != null ? ` · ${won(priceOf(pick)!)}` : ''}{pick.memo ? ` · ${pick.memo}` : ''}</div>
-      <div className="who">{(recipients.get(pick.id) ?? []).map((r) => <span className="chip" key={r.studentId}><StudentName name={r.name} level={r.level} /><small>{r.school}</small>{r.done && <em>배부 완료</em>}</span>)}
-        {!(recipients.get(pick.id) ?? []).length && <span className="muted">아직 받은 학생이 없습니다.</span>}</div></div>}
+      <div className="who">{(recipients.get(pick.id) ?? []).map((r) => <span className="chip" key={r.studentId}><StudentName name={r.name} level={r.level} /><small>{r.school} · {r.ctx === 'regular' ? '일반' : '내신'}</small>{r.done && <em>배부 완료</em>}</span>)}
+        {!(recipients.get(pick.id) ?? []).length && <span className="muted">배부할 학생이 아직 없습니다.</span>}</div></div>}
     {pickId > 0 && !pick && <p className="empty" role="alert">찾는 교재가 없어요. <Link to="/materials/stock">교재 목록으로</Link></p>}
     <div className="toolbar">
       <label className="field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>

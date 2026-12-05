@@ -146,10 +146,11 @@ export interface BookInput {
 }
 export interface BookBrief { id: number; name: string; series: string; type: string; kind: BookKind; source: string; publisher: string }
 export interface ClassBook extends BookBrief { position: number }
-export interface ClassHandouts {
-  books: ClassBook[];
+// 일반 수업 교재 배부: 학생마다 받아야 할 교재(done = 받음)
+export interface RegularHandouts {
   students: { id: number; name: string; school: string; grade: string; level: Level }[];
-  checks: { studentId: number; bookId: number }[];
+  books: BookBrief[];
+  items: { studentId: number; bookId: number; done: boolean }[];
 }
 export interface ExamRow {
   studentId: number;
@@ -171,7 +172,7 @@ export interface ExamStatus {
   books: { bookId: number; students: { studentId: number; name: string; school: string; level: Level; done: boolean }[] }[];
 }
 export interface StudentMaterials {
-  regular: { classId: number; className: string; books: { id: number; name: string; done: boolean }[] }[];
+  regular: { done: boolean; book: { id: number; name: string } }[];
   exam: { term: string; category: string; rangeKind: RangeKind; done: boolean; book: { id: number; name: string } }[];
 }
 

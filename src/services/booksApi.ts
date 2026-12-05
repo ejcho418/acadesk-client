@@ -1,7 +1,7 @@
 import { authApi } from './http';
 import type { ApiResponse } from '../types';
 import type {
-  Book, BookInput, ClassBook, RangeKind, ClassHandouts, ExamRoster, ExamStatus, ExamRow, StudentMaterials,
+  Book, BookInput, ClassBook, RangeKind, RegularHandouts, ExamRoster, ExamStatus, ExamRow, StudentMaterials,
 } from '../types/domain';
 
 type ClassBooks = ApiResponse<{ books: ClassBook[] }>;
@@ -14,17 +14,19 @@ export const booksApi = {
     (await authApi.put<ApiResponse<{ book: Book }>>(`/api/books/${id}`, input)).data.data.book,
   remove: async (id: number) => { await authApi.delete(`/api/books/${id}`); },
 
-  // 반별 일반 교재
+  // 반 학생들이 받는 일반 교재(진도 입력 빠른 선택용)
   classBooks: async (classId: number) =>
     (await authApi.get<ClassBooks>(`/api/classes/${classId}/books`)).data.data.books,
-  addClassBook: async (classId: number, book: { bookId: number } | { bookName: string }) =>
-    (await authApi.post<ClassBooks>(`/api/classes/${classId}/books`, book)).data.data.books,
-  removeClassBook: async (classId: number, bookId: number) =>
-    (await authApi.delete<ClassBooks>(`/api/classes/${classId}/books/${bookId}`)).data.data.books,
-  classHandouts: async (classId: number) =>
-    (await authApi.get<ApiResponse<ClassHandouts>>(`/api/classes/${classId}/handouts`)).data.data,
-  setClassHandout: async (classId: number, bookId: number, studentIds: number[], done: boolean) => {
-    await authApi.put(`/api/classes/${classId}/handouts`, { bookId, studentIds, done });
+
+  // 일반 수업 교재 배부(학생 개인별)
+  regular: async () => (await authApi.get<ApiResponse<RegularHandouts>>('/api/handouts/regular')).data.data,
+  assignRegular: async (input: { studentIds: number[] } & ({ bookId: number } | { bookName: string })) =>
+    (await authApi.post<ApiResponse<{ book: { id: number; name: string }; count: number }>>('/api/handouts/regular', input)).data.data,
+  setRegularDone: async (input: { studentIds: number[]; bookId: number; done: boolean }) => {
+    await authApi.put('/api/handouts/regular', input);
+  },
+  removeRegular: async (params: { studentId: number; bookId: number }) => {
+    await authApi.delete('/api/handouts/regular', { params });
   },
 
   // 내신 명단

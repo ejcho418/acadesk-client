@@ -10,7 +10,8 @@ export interface PickerProps {
   books: Book[];
   current?: string;                                   // 지금 고른 교재 이름
   hint?: { level?: string; grade?: number; type?: string };
-  quick?: string[];                                   // 이 반에서 자주 쓰는 교재 이름
+  quick?: string[];                                   // 자주 쓰는 교재 이름
+  quickLabel?: string;
   clearable?: boolean;
   onPick: (r: PickResult) => void;
   onClose: () => void;
@@ -18,7 +19,7 @@ export interface PickerProps {
 
 // 교재 고르기 팝업: 교재 목록과 같은 트리로 좁혀 가며 고르거나, 위 검색칸으로 바로 찾습니다.
 // 검색칸은 목록만 바꾸고 다시 그리지 않아서 한글 조합이 끊기지 않습니다.
-export default function BookPicker({ anchor, books, current, hint, quick = [], clearable, onPick, onClose }: PickerProps) {
+export default function BookPicker({ anchor, books, current, hint, quick = [], quickLabel = '이 반', clearable, onPick, onClose }: PickerProps) {
   const tree = useMemo(() => buildTree(books, bookPathOf, true), [books]);
   const cur = books.find((b) => b.name === current);
   const first = () => {
@@ -91,7 +92,7 @@ export default function BookPicker({ anchor, books, current, hint, quick = [], c
         </label>
         <button type="button" className="xbtn" aria-label="닫기" onClick={onClose}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
       </div>
-      {quick.length > 0 && <div className="bpquick"><b>이 반</b>{quick.map((n) => <button type="button" key={n} onClick={() => choose(n)}>{n}</button>)}</div>}
+      {quick.length > 0 && <div className="bpquick"><b>{quickLabel}</b>{quick.map((n) => <button type="button" key={n} onClick={() => choose(n)}>{n}</button>)}</div>}
       <div className="bpb">
         <aside className="tree" aria-label="교재 분류">
           <BookTree root={tree} open={open} path={path}
