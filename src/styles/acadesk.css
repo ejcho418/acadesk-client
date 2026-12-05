@@ -276,17 +276,17 @@ h1 + .form, .pagehead + .form { margin-top: 20px; }
 .formbtns a { color: var(--ink-soft); text-decoration: underline; font-size: 14px; }
 
 /* 사이트교재 트리 */
-.split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; align-items: start; }
+.split { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 16px; align-items: start; }
 .tree { border: 1px solid var(--line); border-radius: 14px; background: var(--cream); padding: 10px 8px; max-height: calc(100vh - 230px); overflow: auto; position: sticky; top: 84px; }
 .tree ul { list-style: none; margin: 0; padding: 0; }
-.tree li > ul { padding-left: 16px; border-left: 1px solid var(--line); margin-left: 12px; }
+.tree li > ul { padding-left: 4px; border-left: 1px solid var(--line); margin-left: 11px; }
 .tn { display: flex; align-items: center; border-radius: 8px; }
 .tn.sel { background: var(--sky); }
 .tn.sel .tl { font-weight: 700; }
-.tg { width: 24px; height: 32px; display: grid; place-items: center; flex: none; color: var(--ink-soft); }
+.tg { width: 20px; height: 32px; display: grid; place-items: center; flex: none; color: var(--ink-soft); }
 .tg svg { width: 9px; height: 9px; transition: transform .12s; }
 .tg.open svg { transform: rotate(90deg); }
-.tl { flex: 1; min-width: 0; height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 4px; border-radius: 8px; font-size: 14px; text-align: left; }
+.tl { flex: 1; min-width: 0; height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 6px 0 2px; white-space: nowrap; border-radius: 8px; font-size: 14px; text-align: left; }
 .tl:hover { background: rgba(231,243,249,.6); }
 .tl .cnt { font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 10px; font-size: 13.5px; color: var(--ink-soft); }
@@ -869,3 +869,12 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 13px; color
 .split .tbl th:first-child, .split .tbl td:first-child { padding-left: 12px; }
 .split .tbl td.ucell { min-width: 84px; }
 .split .tbl .bar { min-width: 60px; }
+
+.tl > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.btn.xs { height: 26px; padding: 0 9px; font-size: 12px; border-radius: 8px; }
+.locbtn { border: 0; font: inherit; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--sky); color: #1D5F85; cursor: pointer; white-space: nowrap; }
+.locbtn i { font-style: normal; font-size: 10px; }
+.tbl tr.subrow td { background: #FBFAF6; padding: 8px 14px 10px; white-space: normal; border-bottom: 1px solid #F4F1EA; }
+.tbl tr.subrow .sublab { font-size: 12px; font-weight: 700; color: var(--ink-soft); margin-right: 8px; }
+.tbl tr.subrow .tag { margin-right: 6px; }
+.tbl tr.subrow .small.inl { display: inline; margin-left: 4px; }

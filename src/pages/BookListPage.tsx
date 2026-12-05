@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
@@ -10,7 +10,7 @@ import BookTree from '../components/BookTree';
 import BookEditDialog from '../components/BookEditDialog';
 import StudentName from '../components/StudentName';
 import { useBookTypes } from '../hooks/useAcademy';
-import { BOOK_LOCATIONS, LOCATION_SHORT, bookTitle, buildTree, formatOf, gradeOf, inPath, isSite, materialOf, pathOf, priceOf, targetOf, unitSuffix, unitsText } from '../lib/books';
+import { BOOK_LOCATIONS, bookTitle, buildTree, formatOf, gradeOf, inPath, isSite, materialOf, pathOf, priceOf, targetOf, unitSuffix, unitsText } from '../lib/books';
 import { messageOf } from '../utils/errorMessage';
 import type { Book } from '../types/domain';
 
@@ -56,7 +56,6 @@ export default function BookListPage() {
     return next;
   }, [open, curPath]);
 
-  const progress = (b: Book) => { const r = recipients.get(b.id) ?? []; return { n: r.length, d: r.filter((x) => x.done).length }; };
 
   const matches = (b: Book) => {
     if (curKind !== 'all' && b.kind !== curKind) return false;
@@ -80,6 +79,7 @@ export default function BookListPage() {
   }, [all, curKind, curPath, source, type, fmt, loc, q]);
   const sources = useMemo(() => [...new Set(all.filter((b) => curKind === 'all' || b.kind === curKind).map((b) => b.source).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko')), [all, curKind]);
 
+  const [openLocs, setOpenLocs] = useState<Set<number>>(new Set());
   const [openUnits, setOpenUnits] = useState<Set<number>>(new Set());
   const savePrice = useMutation({
     mutationFn: ({ b, price }: { b: Book; price: number }) => booksApi.update(b.id, { price }),
@@ -104,18 +104,20 @@ export default function BookListPage() {
   const toggle = (k: string) => setOpen((p) => { const n = new Set(shownOpen); if (p.has(k) || n.has(k)) n.delete(k); else n.add(k); return n; });
   const changeKind = (k: KindFilter) => { setKind(k); setPath(''); setSource('all'); setType('all'); };
 
-  const shapeCells = (b: Book, p: { n: number; d: number }) => <>
+  const toggleLoc = (id: number) => setOpenLocs((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const hasLoc = (b: Book) => (b.locations ?? []).length > 0 || !!b.locationNote;
+  const shapeCells = (b: Book) => <>
     <td>{b.paperCount > 0 && <span className="tag">종이 {b.paperCount}권</span>}{b.hasPdf && <span className="tag pdf">PDF</span>}{b.paperCount <= 0 && !b.hasPdf && <span className="muted">—</span>}</td>
-    <td className="locs">{(b.locations ?? []).map((l) => <span className="tag" key={l} title={l}>{LOCATION_SHORT[l] ?? l}</span>)}{!(b.locations ?? []).length && <span className="muted">—</span>}{b.locationNote && <span className="small">{b.locationNote}</span>}</td>
-    <td>{p.n ? <><div className="num" style={{ fontSize: 13 }}>{p.d} / {p.n}명</div><div className="bar"><i style={{ width: `${Math.round((p.d / p.n) * 100)}%` }} /></div></> : <span className="muted">—</span>}</td>
-    {mgmt && <td className="ecell"><button className="btn ghost sm" type="button" aria-label={`${b.name} 수정`} onClick={() => setEditing(b)}>수정</button></td>}
+    <td className="lcell">{hasLoc(b) ? <button type="button" className="locbtn" aria-expanded={openLocs.has(b.id)} onClick={() => toggleLoc(b.id)}>{(b.locations ?? []).length || 1}곳 <i>{openLocs.has(b.id) ? '▴' : '▾'}</i></button> : <span className="muted">—</span>}</td>
+    {mgmt && <td className="ecell"><button className="btn ghost xs" type="button" aria-label={`${b.name} 수정`} onClick={() => setEditing(b)}>수정</button></td>}
   </>;
+  const locRow = (b: Book, cols: number) => openLocs.has(b.id) && hasLoc(b) ? <tr key={`${b.id}-loc`} className="subrow"><td colSpan={cols}>
+    <span className="sublab">자료 위치</span>{(b.locations ?? []).map((l) => <span className="tag" key={l}>{l}</span>)}{b.locationNote && <span className="small inl">{b.locationNote}</span>}</td></tr> : null;
   const row = (b: Book) => {
-    const p = progress(b);
     if (site) {
       const m = materialOf(b);
       const sfx = unitSuffix(m), u = b.units ?? [], isOpen = openUnits.has(b.id);
-      return <tr key={b.id} id={`book-${b.id}`} className={b.id === pickId ? 'pick' : ''}>
+      return <Fragment key={b.id}><tr id={`book-${b.id}`} className={b.id === pickId ? 'pick' : ''}>
         <td className="nw">{b.source || <span className="muted">—</span>}</td>
         <td className="nw">{m === '교과서' || m === 'EBS 부교재' ? b.publisher : <span className="muted">—</span>}</td>
         <td className="ttl"><Link to={`/materials/stock/${b.id}`}><b>{bookTitle(b)}</b></Link>{b.memo && <span className="small">{b.memo}</span>}</td>
@@ -124,21 +126,21 @@ export default function BookListPage() {
           {isOpen && <div className="ugrid" aria-label={`${bookTitle(b)} ${sfx} 목록`}>{Array.from({ length: Math.max(...u) }, (_, i) => i + 1).map((n) => <span key={n} className={u.includes(n) ? 'on' : 'off'}>{n}</span>)}</div>}
         </> : mgmt ? <button type="button" className="unitadd" onClick={() => setEditing(b)}>＋ {sfx} 입력</button> : <span className="muted">—</span>}</td>
         <td className="nw">{gradeOf(b)} · {m}</td>
-        {shapeCells(b, p)}
-      </tr>;
+        {shapeCells(b)}
+      </tr>{locRow(b, mgmt ? 9 : 8)}</Fragment>;
     }
-    return <tr key={b.id} id={`book-${b.id}`} className={b.id === pickId ? 'pick' : ''}>
+    return <Fragment key={b.id}><tr id={`book-${b.id}`} className={b.id === pickId ? 'pick' : ''}>
       <td><Link to={`/materials/stock/${b.id}`}><b>{b.name}</b></Link>{b.memo && <span className="small">{b.memo}</span>}</td>
       <td><span className="tag">{b.kind}</span></td><td>{b.source || '—'}</td><td>{b.type}</td><td>{targetOf(b)}</td>
       {showPrice && (isSite(b) ? <td className="muted">—</td> : <td className="pcell"><input className="rp" type="number" inputMode="numeric" min={0} step={500} defaultValue={priceOf(b) ?? ''} placeholder="가격"
         aria-label={`${b.name} 가격(원)`} key={`${b.id}-${b.price}`}
         onBlur={(e) => { const v = Math.max(0, Math.round(Number(e.target.value) || 0)); if (v !== (b.price ?? 0)) savePrice.mutate({ b, price: v }); }} /></td>)}
-      {shapeCells(b, p)}
-    </tr>;
+      {shapeCells(b)}
+    </tr>{locRow(b, 6 + (showPrice ? 1 : 0) + (mgmt ? 1 : 0) + 2)}</Fragment>;
   };
   const head = site
-    ? <tr><th>사이트</th><th>출판사</th><th>교재 이름</th><th>과 · 강</th><th>학년 · 종류</th><th>형태</th><th>자료 위치</th><th>배부</th>{mgmt && <th />}</tr>
-    : <tr><th>교재</th><th>구분</th><th>발행처</th><th>유형</th><th>대상</th>{showPrice && <th>가격</th>}<th>형태</th><th>자료 위치</th><th>배부</th>{mgmt && <th />}</tr>;
+    ? <tr><th>사이트</th><th>출판사</th><th>교재 이름</th><th>과 · 강</th><th>학년 · 종류</th><th>형태</th><th>자료 위치</th>{mgmt && <th />}</tr>
+    : <tr><th>교재</th><th>구분</th><th>발행처</th><th>유형</th><th>대상</th>{showPrice && <th>가격</th>}<th>형태</th><th>자료 위치</th>{mgmt && <th />}</tr>;
   const parts = curPath ? curPath.split('/') : [];
   const table = <div className="tablewrap"><table className="tbl" style={{ minWidth: site ? 700 : 880 }}><thead>{head}</thead>
     <tbody>{list.map(row)}{!list.length && <tr><td colSpan={10} className="empty">찾는 교재가 없습니다.</td></tr>}</tbody></table></div>;
