@@ -1,0 +1,155 @@
+import { useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'react-toastify';
+import { booksApi } from '../services/booksApi';
+import { useAuth } from '../contexts/AuthContext';
+import { useBooks, useExamNow } from '../hooks/useMaterials';
+import { isManager } from '../utils/roles';
+import BookTree from '../components/BookTree';
+import BookEditDialog from '../components/BookEditDialog';
+import StudentName from '../components/StudentName';
+import { BOOK_TYPES, buildTree, formatOf, inPath, isSite, pathOf, priceOf, targetOf } from '../lib/books';
+import { messageOf } from '../utils/errorMessage';
+import type { Book, ExamStatus } from '../types/domain';
+
+const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+type KindFilter = '사이트교재' | '정규발행교재' | 'all';
+
+// 교재 목록
+// · 사이트교재: 왼쪽 트리로 좁혀 가며 파일을 찾습니다. 중등 = 학년 → 교과서 → 사이트·종류 / 고등 = 모의고사(연도→월→사이트)·1~3학년·EBS 교재.
+// · 정규발행교재 / 전체: 표 하나에 필터로 찾습니다.
+// · 주소 끝에 교재 번호가 있으면(#/materials/stock/12) 그 교재의 상세를 위에 보여 줍니다.
+export default function BookListPage() {
+  const { user } = useAuth();
+  const mgmt = isManager(user);
+  const params = useParams();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const books = useBooks();
+  const { now } = useExamNow();
+  const status = useQuery({ queryKey: ['handouts', 'status', now], queryFn: () => booksApi.examStatus(now ?? undefined), enabled: now !== null });
+  const pickId = Number(params.bookId) || 0;
+  const all = useMemo(() => books.data ?? [], [books.data]);
+  const pick = all.find((b) => b.id === pickId);
+
+  const [q, setQ] = useState('');
+  const [kind, setKind] = useState<KindFilter | null>(null);
+  const [path, setPath] = useState<string | null>(null);
+  const [source, setSource] = useState('all');
+  const [type, setType] = useState('all');
+  const [fmt, setFmt] = useState('all');
+  const [open, setOpen] = useState<Set<string>>(new Set(['중등', '고등']));
+  const [editing, setEditing] = useState<Book | null>(null);
+
+  const curKind: KindFilter = kind ?? pick?.kind ?? '사이트교재';
+  const curPath = path ?? (pick && isSite(pick) && kind === null ? pathOf(pick).join('/') : '');
+  const site = curKind === '사이트교재';
+  const siteBooks = useMemo(() => all.filter(isSite), [all]);
+  const tree = useMemo(() => buildTree(siteBooks, pathOf), [siteBooks]);
+  const shownOpen = useMemo(() => {
+    const next = new Set(open);
+    curPath.split('/').filter(Boolean).forEach((_, i, a) => next.add(a.slice(0, i + 1).join('/')));
+    return next;
+  }, [open, curPath]);
+
+  const recipients = useMemo(() => {
+    const m = new Map<number, ExamStatus['books'][number]['students']>();
+    status.data?.books.forEach((b) => m.set(b.bookId, b.students));
+    return m;
+  }, [status.data]);
+  const progress = (b: Book) => { const r = recipients.get(b.id) ?? []; return { n: r.length, d: r.filter((x) => x.done).length }; };
+
+  const matches = (b: Book) => {
+    if (curKind !== 'all' && b.kind !== curKind) return false;
+    if (site && curPath && !inPath(pathOf(b).join('/'), curPath)) return false;
+    if (!site) {
+      if (source !== 'all' && b.source !== source) return false;
+      if (type !== 'all' && b.type !== type) return false;
+    }
+    if (fmt !== 'all' && formatOf(b) !== fmt) return false;
+    const t = q.trim();
+    return !t || b.name.includes(t) || b.source.includes(t) || b.publisher.includes(t);
+  };
+  const list = useMemo(() => {
+    const rows = all.filter(matches);
+    if (rows.length && rows.every((b) => b.year)) rows.sort((a, b) => (b.year! - a.year!) || (b.month! - a.month!));   // 모의고사는 최신 시행순
+    return rows;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, curKind, curPath, source, type, fmt, q]);
+  const sources = useMemo(() => [...new Set(all.filter((b) => curKind === 'all' || b.kind === curKind).map((b) => b.source).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko')), [all, curKind]);
+
+  const savePrice = useMutation({
+    mutationFn: ({ b, price }: { b: Book; price: number }) => booksApi.update(b.id, { price }),
+    onSuccess: async (next) => { await qc.invalidateQueries({ queryKey: ['books'] }); toast.success((next.price ?? 0) > 0 ? `${next.name} 가격을 ${won(next.price!)}으로 저장했어요. 결제의 교재비에도 쓰입니다.` : `${next.name} 가격을 비웠어요.`); },
+    onError: async (e) => { await qc.invalidateQueries({ queryKey: ['books'] }); toast.error(messageOf(e)); },
+  });
+
+  if (books.isLoading) return <p className="empty">불러오는 중...</p>;
+  if (books.isError) return <p className="empty" role="alert">{messageOf(books.error)}</p>;
+
+  const showPrice = mgmt && !site;
+  const metaOf = (b: Book) => isSite(b)
+    ? `사이트교재 · ${targetOf(b)} · ${b.publisher || '출판사 미분류'} · ${b.source || '사이트 미분류'} · ${b.type}`
+    : `정규발행교재 · ${b.source || '발행처 미정'} · ${b.type} · ${targetOf(b)}`;
+  const toggle = (k: string) => setOpen((p) => { const n = new Set(shownOpen); if (p.has(k) || n.has(k)) n.delete(k); else n.add(k); return n; });
+  const changeKind = (k: KindFilter) => { setKind(k); setPath(''); setSource('all'); setType('all'); };
+
+  const row = (b: Book) => {
+    const p = progress(b);
+    const siteRow = isSite(b);
+    return <tr key={b.id} id={`book-${b.id}`} className={b.id === pickId ? 'pick' : ''}>
+      <td><Link to={`/materials/stock/${b.id}`}><b>{b.name}</b></Link>{b.memo && <span className="small">{b.memo}</span>}</td>
+      {siteRow
+        ? <><td>{targetOf(b)}</td><td>{b.publisher || '—'}</td><td>{b.source || '—'}</td><td>{b.type}</td></>
+        : <><td><span className="tag">{b.kind}</span></td><td>{b.source || '—'}</td><td>{b.type}</td><td>{targetOf(b)}</td>
+          {showPrice && <td className="pcell"><input className="rp" type="number" inputMode="numeric" min={0} step={500} defaultValue={priceOf(b) ?? ''} placeholder="가격"
+            aria-label={`${b.name} 가격(원)`} key={`${b.id}-${b.price}`}
+            onBlur={(e) => { const v = Math.max(0, Math.round(Number(e.target.value) || 0)); if (v !== (b.price ?? 0)) savePrice.mutate({ b, price: v }); }} /></td>}</>}
+      {siteRow && showPrice && curKind === 'all' && <td className="muted">—</td>}
+      <td>{b.paperCount > 0 && <span className="tag">종이 {b.paperCount}권</span>}{b.hasPdf && <span className="tag pdf">PDF</span>}{b.paperCount <= 0 && !b.hasPdf && <span className="muted">—</span>}</td>
+      <td>{p.n ? <><div className="num" style={{ fontSize: 13 }}>{p.d} / {p.n}명</div><div className="bar"><i style={{ width: `${Math.round((p.d / p.n) * 100)}%` }} /></div></> : <span className="muted">—</span>}</td>
+      {mgmt && <td className="ecell"><button className="btn ghost" type="button" style={{ height: 34, padding: '0 14px', fontSize: 13, justifyContent: 'center' }}
+        aria-label={`${b.name} 수정`} onClick={() => setEditing(b)}>수정</button></td>}
+    </tr>;
+  };
+  const head = site
+    ? <tr><th>교재(범위)</th><th>학년</th><th>출판사</th><th>사이트</th><th>종류</th><th>형태</th><th>배부</th>{mgmt && <th />}</tr>
+    : <tr><th>교재</th><th>구분</th><th>발행처</th><th>유형</th><th>대상</th>{showPrice && <th>가격</th>}<th>형태</th><th>배부</th>{mgmt && <th />}</tr>;
+  const parts = curPath ? curPath.split('/') : [];
+  const table = <div className="tablewrap"><table className="tbl" style={{ minWidth: site ? 760 : 880 }}><thead>{head}</thead>
+    <tbody>{list.map(row)}{!list.length && <tr><td colSpan={9} className="empty">찾는 교재가 없습니다.</td></tr>}</tbody></table></div>;
+
+  return <>
+    {pick && <div className="detail"><Link className="close" to="/materials/stock">닫기</Link>
+      <h3>{pick.name}{mgmt && <> <button className="btn ghost" type="button" style={{ height: 32, padding: '0 12px', fontSize: 13, marginLeft: 8 }} onClick={() => setEditing(pick)}>수정</button></>}</h3>
+      <div className="meta">{metaOf(pick)} · {formatOf(pick)}{pick.paperCount ? ` (종이 ${pick.paperCount}권)` : ''}{mgmt && priceOf(pick) != null ? ` · ${won(priceOf(pick)!)}` : ''}{pick.memo ? ` · ${pick.memo}` : ''}</div>
+      <div className="who">{(recipients.get(pick.id) ?? []).map((r) => <span className="chip" key={r.studentId}><StudentName name={r.name} level={r.level} /><small>{r.school}</small>{r.done && <em>배부 완료</em>}</span>)}
+        {!(recipients.get(pick.id) ?? []).length && <span className="muted">아직 받은 학생이 없습니다.</span>}</div></div>}
+    {pickId > 0 && !pick && <p className="empty" role="alert">찾는 교재가 없어요. <Link to="/materials/stock">교재 목록으로</Link></p>}
+    <div className="toolbar">
+      <label className="field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+        <input id="bq" type="search" placeholder="교재 이름으로 찾기" aria-label="교재 찾기" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+      <div className="pills" id="bkind" role="group" aria-label="구분">
+        {([['사이트교재', '사이트교재'], ['정규발행교재', '정규발행교재'], ['all', '전체']] as const).map(([v, t]) =>
+          <button key={v} type="button" className="pill" aria-pressed={v === curKind} onClick={() => changeKind(v)}>{t}</button>)}</div>
+      <span className="grow" />
+      {mgmt && <button className="btn" id="addBook" type="button" onClick={() => navigate('/materials/new')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>교재 등록</button>}
+    </div>
+    <div className="toolbar">
+      {!site && <>
+        <select className="sel" id="bsrc" aria-label="발행처" value={source} onChange={(e) => setSource(e.target.value)}><option value="all">발행처 전체</option>{sources.map((s) => <option key={s}>{s}</option>)}</select>
+        <select className="sel" id="btype" aria-label="유형" value={type} onChange={(e) => setType(e.target.value)}><option value="all">유형 전체</option>{BOOK_TYPES.map((s) => <option key={s}>{s}</option>)}</select></>}
+      <select className="sel" id="bfmt" aria-label="형태" value={fmt} onChange={(e) => setFmt(e.target.value)}><option value="all">형태 전체</option>{['종이만', 'PDF만', '둘 다'].map((s) => <option key={s}>{s}</option>)}</select>
+    </div>
+    {site ? <div className="split">
+      <aside className="tree" id="tree" aria-label="사이트교재 분류"><BookTree root={tree} open={shownOpen} path={curPath} onToggle={toggle} onSelect={(k) => setPath(k)} /></aside>
+      <div>
+        <nav className="crumbs" aria-label="트리 경로"><button type="button" onClick={() => setPath('')}>사이트교재</button>
+          {parts.map((p, i) => <span key={parts.slice(0, i + 1).join('/')}><span>›</span><button type="button" onClick={() => setPath(parts.slice(0, i + 1).join('/'))}>{p}</button></span>)}</nav>
+        {table}
+      </div>
+    </div> : table}
+    {editing && <BookEditDialog book={editing} onClose={() => setEditing(null)} onDone={(removed) => { if (removed && editing.id === pickId) navigate('/materials/stock'); }} />}
+  </>;
+}

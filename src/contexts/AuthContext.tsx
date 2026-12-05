@@ -11,7 +11,7 @@ import { authAPIService } from "../services/authApi";
 import { supabase } from "../config/supabase";
 import type { ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import type { AppUser, AuthResult, Credentials, SignUpInput } from '../types/auth';
+import type { AppUser, AuthResult, Credentials } from '../types/auth';
 import { messageOf } from '../utils/errorMessage';
 
 interface AuthContextValue {
@@ -20,10 +20,8 @@ interface AuthContextValue {
   authError: string;
   isAuthenticated: boolean;
   login: (input: Credentials) => Promise<AuthResult>;
-  register: (input: SignUpInput) => Promise<AuthResult>;
   logout: () => Promise<void>;
   checkAuthStatus: () => Promise<AppUser>;
-  isAdmin: () => boolean;
 }
 // 로그인 정보와 동작을 여러 화면에서 함께 쓰기 위한 공유 공간입니다.
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -125,21 +123,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return { success: false, message: messageOf(error) };
     }
   };
-  const register = async (data: SignUpInput): Promise<AuthResult> => {
-    try {
-      const result = await authAPIService.register(data);
-      if (result.session) await checkAuthStatus();
-      return {
-        success: true,
-        needsConfirmation: !result.session,
-        message: result.session
-          ? "회원가입이 완료되었습니다."
-          : "가입 확인 메일을 확인한 뒤 로그인하세요.",
-      };
-    } catch (error) {
-      return { success: false, message: messageOf(error) };
-    }
-  };
   const logout = async () => {
     await authAPIService.logout();
     setUser(null);
@@ -156,10 +139,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         authError,
         isAuthenticated: Boolean(user),
         login,
-        register,
         logout,
         checkAuthStatus,
-        isAdmin: () => user?.userType === "admin",
       }}
     >
       {children}

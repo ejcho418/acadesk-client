@@ -1,25 +1,13 @@
-export type UserType = 'user' | 'admin';
-export type SocialProvider = 'google' | 'custom:naver';
+// owner = 원장(HT), manager = 실장(VT), teacher = 선생(CT). 한 계정이 여러 역할을 가질 수 있습니다.
+export type Role = 'owner' | 'manager' | 'teacher';
 export interface AppUser {
   id: string;
-  email: string | null;
+  email: string;
   name: string;
-  avatar: string | null;
-  provider: string;
-  userType: UserType;
+  roles: Role[];
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }
 export interface Credentials { email: string; password: string }
-export interface SignUpInput extends Credentials { name: string }
-export interface AuthResult {
-  success: boolean;
-  message: string;
-  needsConfirmation?: boolean;
-}
-export interface ProviderState {
-  email: { provider: 'email'; enabled: boolean };
-  google: { provider: 'google'; enabled: boolean };
-  naver: { provider: 'custom:naver'; enabled: boolean };
-}
+export interface AuthResult { success: boolean; message: string }
