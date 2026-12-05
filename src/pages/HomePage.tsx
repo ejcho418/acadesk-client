@@ -34,7 +34,7 @@ function useStored<T>(key: string, init: T) {
 // 달력 칸과 D-day 칸의 시험 이름: '매탄고1', 시험기간이 같은 학년이 여러 개면 '매탄고1,2,3'
 const gradeNo = (g: string) => g.replace(/^[초중고]/, '');
 const gradesLabel = (school: string, grades: string[]) => `${school}${[...new Set(grades.map(gradeNo))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).join(',')}`;
-const samePeriod = (a: ExamSchedule, b: ExamSchedule) => a.school === b.school && a.startDate === b.startDate && a.endDate === b.endDate && a.examKind === b.examKind;
+const sameStart = (a: ExamSchedule, b: ExamSchedule) => a.school === b.school && a.startDate === b.startDate;
 const examDays = (e: ExamSchedule) => { const out: string[] = []; for (let d = parseYmd(e.startDate); ymd(d) <= e.endDate && out.length < 31; d = addDays(d, 1)) out.push(ymd(d)); return out; };
 const noYoil = (s: string) => mdLabel(s).replace(/ \(.\)/, '');
 
@@ -129,20 +129,19 @@ export default function HomePage() {
     if (layer.mine) custom.forEach((c, i) => { if (c.d === ds) ev.push({ k: 'mine', label: c.t, ci: i }); });
     return ev;
   };
-  // 달력 칸에서는 같은 날 같은 학교의 시험이 시험기간(영어 시험일은 같은 날)이 같으면 한 줄로 합칩니다.
+  // 달력 칸에서는 그날 시험을 보는 같은 학교 학년들을 한 줄로 합칩니다(시험기간이 서로 달라도 그날 같이 시험이면 합침). 영어 시험일은 그날이 영어 시험일인 학년끼리만 합칩니다.
   const calEvents = (ds: string): Ev[] => {
     const ev = eventsOn(ds), out: Ev[] = [], groups = new Map<string, { ev: Ev; grades: string[] }>();
     for (const e of ev) {
       if (!e.exam) { out.push(e); continue; }
-      const x = e.exam, key = [e.k, x.school, e.k === 'eng' ? ds : `${x.startDate}~${x.endDate}|${x.examKind}`].join('|');
+      const x = e.exam, key = `${e.k}|${x.school}`;
       let g = groups.get(key);
       if (!g) { g = { ev: e, grades: [] }; groups.set(key, g); out.push(e); }
       g.grades.push(x.grade);
     }
     return out.map((e) => {
       if (!e.exam) return e;
-      const key = [e.k, e.exam.school, e.k === 'eng' ? ds : `${e.exam.startDate}~${e.exam.endDate}|${e.exam.examKind}`].join('|');
-      const label = gradesLabel(e.exam.school, groups.get(key)!.grades);
+      const label = gradesLabel(e.exam.school, groups.get(`${e.k}|${e.exam.school}`)!.grades);
       return { ...e, label: e.k === 'eng' ? `영어 ${label}` : label };
     });
   };
@@ -174,7 +173,7 @@ export default function HomePage() {
       <span className="sub2">{todayMine.data?.length ? `${todayMine.data.length}개 반` : '오늘 맡은 수업이 없어요'}</span></Link>,
     mine: <div className="tile" key="mine"><small>내 담당 학생</small><b>{myIds.size}<em>명</em></b><span className="sub2">내가 맡은 반 기준</span></div>,
     exam: nextExam
-      ? <button className="tile" type="button" key="exam" onClick={() => jump(nextExam.startDate)}><small>다가오는 시험</small><b>D-{dday}</b><span className="sub2">{gradesLabel(nextExam.school, examList.filter((x) => samePeriod(x, nextExam)).map((x) => x.grade))} · {noYoil(nextExam.startDate)} 시작</span></button>
+      ? <button className="tile" type="button" key="exam" onClick={() => jump(nextExam.startDate)}><small>다가오는 시험</small><b>D-{dday}</b><span className="sub2">{gradesLabel(nextExam.school, examList.filter((x) => sameStart(x, nextExam)).map((x) => x.grade))} · {noYoil(nextExam.startDate)} 시작</span></button>
       : <div className="tile" key="exam"><small>다가오는 시험</small><b>-</b></div>,
     unpaid: <Link className={`tile${unpaid.length ? ' alert' : ''}`} key="unpaid" to="/payments/unpaid"><small>이번 달 미납</small><b>{unpaid.length}<em>명</em></b><span className="sub2">{won(unpaidSum)} · 교육비·교재비 포함</span></Link>,
     undone: <Link className="tile" key="undone" to="/materials/handout"><small>내신 교재 미배부</small><b>{undone}<em>건</em></b></Link>,
