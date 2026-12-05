@@ -120,6 +120,8 @@ export interface Book {
   paperCount: number;
   hasPdf: boolean;
   memo: string;
+  locations: string[];   // 자료가 있는 곳(마이박스 개인·공유·로컬 하드)
+  locationNote: string;  // 폴더 경로 메모
   series: string;
   term: 1 | 2 | null;
   price?: number;        // 선생 계정에는 내려오지 않습니다.
@@ -140,6 +142,8 @@ export interface BookInput {
   paperCount?: number;
   hasPdf?: boolean;
   memo?: string;
+  locations?: string[];
+  locationNote?: string;
   series?: string;
   term?: 1 | 2 | null;
   price?: number | null;

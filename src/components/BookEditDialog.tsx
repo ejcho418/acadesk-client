@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { booksApi } from '../services/booksApi';
 import { useBookTypes } from '../hooks/useAcademy';
-import { LEVELS_SCHOOL, isSite, siteName } from '../lib/books';
+import { BOOK_LOCATIONS, LEVELS_SCHOOL, isSite, siteName } from '../lib/books';
 import { messageOf } from '../utils/errorMessage';
 import type { Book, BookLevel } from '../types/domain';
 
@@ -21,7 +21,7 @@ export default function BookEditDialog({ book, onClose, onDone }: { book: Book; 
   const [f, setF] = useState({
     name: book.name, level: (book.level || '중등') as string, grade: book.grade, publisher: book.publisher, source: book.source, type: book.type,
     range: book.range, year: book.year ?? 2026, month: book.month ?? 1, term: book.term ?? 0, price: book.price && book.price > 0 ? String(book.price) : '',
-    paper: book.paperCount > 0, count: book.paperCount || 0, pdf: book.hasPdf, memo: book.memo,
+    paper: book.paperCount > 0, count: book.paperCount || 0, pdf: book.hasPdf, memo: book.memo, locations: book.locations ?? [], locNote: book.locationNote ?? '',
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   const [err, setErr] = useState('');
@@ -38,7 +38,7 @@ export default function BookEditDialog({ book, onClose, onDone }: { book: Book; 
   const save = useMutation({
     mutationFn: () => {
       const paperCount = f.paper ? Math.max(1, f.count || 0) : 0;
-      const common = { paperCount, hasPdf: f.pdf, memo: f.memo.trim() };
+      const common = { paperCount, hasPdf: f.pdf, memo: f.memo.trim(), locations: f.locations, locationNote: f.locNote.trim() };
       if (site) {
         if (!f.publisher.trim() || !f.source.trim() || (!f.range.trim() && !hasYM)) throw new Error('출판사, 사이트, 범위를 모두 입력해 주세요.');
         return booksApi.update(book.id, {
@@ -103,6 +103,10 @@ export default function BookEditDialog({ book, onClose, onDone }: { book: Book; 
           <div className="fmtrow"><div className="seg2"><label><input type="checkbox" id="be-paper" checked={f.paper} onChange={(e) => setF((p) => ({ ...p, paper: e.target.checked, count: e.target.checked && !p.count ? 1 : p.count }))} />종이책</label></div>
             <input className="in" type="number" id="be-count" min={0} value={f.count} aria-label="종이책 권수" style={{ width: 80 }} disabled={!f.paper} onChange={(e) => set('count', +e.target.value)} /><span className="muted">권</span>
             <div className="seg2"><label><input type="checkbox" id="be-pdf" checked={f.pdf} onChange={(e) => set('pdf', e.target.checked)} />PDF 파일</label></div></div></div>
+        <div className="fld"><span className="lab">자료 위치 (여러 곳에 있으면 모두 체크)</span>
+          <div className="fmtrow"><div className="seg2">{BOOK_LOCATIONS.map((l) => <label key={l}><input type="checkbox" checked={f.locations.includes(l)}
+            onChange={(e) => setF((p) => ({ ...p, locations: e.target.checked ? [...p.locations, l] : p.locations.filter((x) => x !== l) }))} />{l}</label>)}</div></div>
+          <input className="in" id="be-locnote" maxLength={300} placeholder="폴더 경로 메모 (선택)" aria-label="자료 위치 메모" value={f.locNote} onChange={(e) => set('locNote', e.target.value)} /></div>
         <div className="fld"><label htmlFor="be-memo">비고</label><input className="in" id="be-memo" value={f.memo} placeholder="선택" maxLength={500} onChange={(e) => set('memo', e.target.value)} /></div>
       </div>
       <div className="errmsg" role="alert">{err}</div>

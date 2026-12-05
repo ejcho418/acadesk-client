@@ -97,3 +97,7 @@ export function searchBooks(books: Book[], q: string): Book[] {
 // 내신 시험 키 "2026-2-기말"
 export const termName = (k: string) => { const [y, s, kd] = k.split('-'); return `${y}학년도 ${s}학기 ${kd}`; };
 export const termOrder = (k: string) => { const [y = '0', s = '0', kd = ''] = k.split('-'); return +y * 10 + +s * 2 + (kd === '기말' ? 1 : 0); };
+
+// 자료 파일이 있는 곳. 한 교재가 여러 곳에 있을 수 있습니다.
+export const BOOK_LOCATIONS = ['마이박스 개인', '마이박스 공유', '로컬 하드'] as const;
+export const LOCATION_SHORT: Record<string, string> = { '마이박스 개인': '개인박스', '마이박스 공유': '공유박스', '로컬 하드': '하드' };

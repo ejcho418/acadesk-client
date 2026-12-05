@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { booksApi } from '../services/booksApi';
 import { useBooks } from '../hooks/useMaterials';
-import { KINDS, LEVELS_SCHOOL, siteName } from '../lib/books';
+import { BOOK_LOCATIONS, KINDS, LEVELS_SCHOOL, siteName } from '../lib/books';
 import { messageOf } from '../utils/errorMessage';
 import type { BookInput, BookKind } from '../types/domain';
 import { useAcademy, useBookTypes } from '../hooks/useAcademy';
@@ -19,7 +19,7 @@ export default function BookNewPage() {
   const [kind, setKind] = useState<BookKind>('사이트교재');
   const [f, setF] = useState({
     level: '중등', grade: 1, publisher: '', year: 2026, month: 1, source: '', type: '', range: '',
-    name: '', src: '', ptype: '', plevel: '중등', price: '', paper: false, count: 0, pdf: true, memo: '',
+    name: '', src: '', ptype: '', plevel: '중등', price: '', paper: false, count: 0, pdf: true, memo: '', locations: [] as string[], locNote: '',
   });
   const [err, setErr] = useState('');
   const types = useBookTypes();
@@ -42,7 +42,7 @@ export default function BookNewPage() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const paperCount = f.paper ? Math.max(1, f.count || 0) : 0;
-    const common = { paperCount, hasPdf: f.pdf, memo: f.memo.trim() };
+    const common = { paperCount, hasPdf: f.pdf, memo: f.memo.trim(), locations: f.locations, locationNote: f.locNote.trim() };
     if (site) {
       if (!f.publisher.trim() || !f.source.trim() || (!f.range.trim() && !mock)) return setErr('출판사, 사이트, 범위를 모두 입력해 주세요. (모의고사는 연도·월이 범위를 대신합니다)');
       setErr('');
@@ -89,6 +89,10 @@ export default function BookNewPage() {
       <div className="fmtrow"><div className="seg2"><label><input type="checkbox" id="f-paper" checked={f.paper} onChange={(e) => setF((p) => ({ ...p, paper: e.target.checked, count: e.target.checked && !p.count ? 1 : p.count }))} />종이책</label></div>
         <input type="number" id="f-count" min={0} value={f.count} aria-label="종이책 권수" disabled={!f.paper} onChange={(e) => set('count', +e.target.value)} /><span className="muted">권</span>
         <div className="seg2"><label><input type="checkbox" id="f-pdf" checked={f.pdf} onChange={(e) => set('pdf', e.target.checked)} />PDF 파일</label></div></div></div>
+    <div className="fld"><span className="lab">자료 위치 (여러 곳에 있으면 모두 체크)</span>
+      <div className="fmtrow"><div className="seg2">{BOOK_LOCATIONS.map((l) => <label key={l}><input type="checkbox" checked={f.locations.includes(l)}
+        onChange={(e) => setF((p) => ({ ...p, locations: e.target.checked ? [...p.locations, l] : p.locations.filter((x) => x !== l) }))} />{l}</label>)}</div></div>
+      <input type="text" id="f-locnote" maxLength={300} placeholder="폴더 경로 메모 (선택) 예) 영어/내신/중1" aria-label="자료 위치 메모" value={f.locNote} onChange={(e) => set('locNote', e.target.value)} /></div>
     <div className="fld"><label htmlFor="f-memo">비고</label><input type="text" id="f-memo" maxLength={500} placeholder="선택" value={f.memo} onChange={(e) => set('memo', e.target.value)} /></div>
     <div className="err" role="alert">{err}</div>
     <div className="formbtns"><button className="btn" type="submit" disabled={create.isPending}>등록</button><Link to="/materials/stock">취소</Link></div>

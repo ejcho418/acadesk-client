@@ -25,8 +25,8 @@ export function timetableCsv(tt: Timetable) {
 }
 
 export const booksCsv = (rows: Book[]) => toCsvRows([
-  ['이름', '구분', '사이트·출처', '출판사', '유형', '학교급', '학년', '범위', '연도', '월', '종이(권)', 'PDF', '메모'],
-  ...rows.map((b) => [b.name, b.kind, b.source, b.publisher, b.type, b.level, b.grade || '', b.range, b.year ?? '', b.month ?? '', b.paperCount, b.hasPdf ? 'O' : 'X', b.memo]),
+  ['이름', '구분', '사이트·출처', '출판사', '유형', '학교급', '학년', '범위', '연도', '월', '종이(권)', 'PDF', '자료 위치', '위치 메모', '메모'],
+  ...rows.map((b) => [b.name, b.kind, b.source, b.publisher, b.type, b.level, b.grade || '', b.range, b.year ?? '', b.month ?? '', b.paperCount, b.hasPdf ? 'O' : 'X', (b.locations ?? []).join('·'), b.locationNote ?? '', b.memo]),
 ]);
 
 export const examRosterCsv = (rows: ExamRow[]) => toCsvRows([

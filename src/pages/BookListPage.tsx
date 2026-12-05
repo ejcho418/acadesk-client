@@ -10,7 +10,7 @@ import BookTree from '../components/BookTree';
 import BookEditDialog from '../components/BookEditDialog';
 import StudentName from '../components/StudentName';
 import { useBookTypes } from '../hooks/useAcademy';
-import { buildTree, formatOf, inPath, isSite, pathOf, priceOf, targetOf } from '../lib/books';
+import { BOOK_LOCATIONS, LOCATION_SHORT, buildTree, formatOf, inPath, isSite, pathOf, priceOf, targetOf } from '../lib/books';
 import { messageOf } from '../utils/errorMessage';
 import type { Book } from '../types/domain';
 
@@ -41,6 +41,7 @@ export default function BookListPage() {
   const [source, setSource] = useState('all');
   const [type, setType] = useState('all');
   const [fmt, setFmt] = useState('all');
+  const [loc, setLoc] = useState('all');
   const [open, setOpen] = useState<Set<string>>(new Set(['중등', '고등']));
   const [editing, setEditing] = useState<Book | null>(null);
 
@@ -65,6 +66,7 @@ export default function BookListPage() {
       if (type !== 'all' && b.type !== type) return false;
     }
     if (fmt !== 'all' && formatOf(b) !== fmt) return false;
+    if (loc === 'none' ? (b.locations ?? []).length > 0 : loc !== 'all' && !(b.locations ?? []).includes(loc)) return false;
     const t = q.trim();
     return !t || b.name.includes(t) || b.source.includes(t) || b.publisher.includes(t);
   };
@@ -73,7 +75,7 @@ export default function BookListPage() {
     if (rows.length && rows.every((b) => b.year)) rows.sort((a, b) => (b.year! - a.year!) || (b.month! - a.month!));   // 모의고사는 최신 시행순
     return rows;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, curKind, curPath, source, type, fmt, q]);
+  }, [all, curKind, curPath, source, type, fmt, loc, q]);
   const sources = useMemo(() => [...new Set(all.filter((b) => curKind === 'all' || b.kind === curKind).map((b) => b.source).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko')), [all, curKind]);
 
   const savePrice = useMutation({
@@ -105,22 +107,24 @@ export default function BookListPage() {
             onBlur={(e) => { const v = Math.max(0, Math.round(Number(e.target.value) || 0)); if (v !== (b.price ?? 0)) savePrice.mutate({ b, price: v }); }} /></td>}</>}
       {siteRow && showPrice && curKind === 'all' && <td className="muted">—</td>}
       <td>{b.paperCount > 0 && <span className="tag">종이 {b.paperCount}권</span>}{b.hasPdf && <span className="tag pdf">PDF</span>}{b.paperCount <= 0 && !b.hasPdf && <span className="muted">—</span>}</td>
+      <td className="locs">{(b.locations ?? []).map((l) => <span className="tag" key={l} title={l}>{LOCATION_SHORT[l] ?? l}</span>)}{!(b.locations ?? []).length && <span className="muted">—</span>}{b.locationNote && <span className="small">{b.locationNote}</span>}</td>
       <td>{p.n ? <><div className="num" style={{ fontSize: 13 }}>{p.d} / {p.n}명</div><div className="bar"><i style={{ width: `${Math.round((p.d / p.n) * 100)}%` }} /></div></> : <span className="muted">—</span>}</td>
       {mgmt && <td className="ecell"><button className="btn ghost" type="button" style={{ height: 34, padding: '0 14px', fontSize: 13, justifyContent: 'center' }}
         aria-label={`${b.name} 수정`} onClick={() => setEditing(b)}>수정</button></td>}
     </tr>;
   };
   const head = site
-    ? <tr><th>교재(범위)</th><th>학년</th><th>출판사</th><th>사이트</th><th>종류</th><th>형태</th><th>배부</th>{mgmt && <th />}</tr>
-    : <tr><th>교재</th><th>구분</th><th>발행처</th><th>유형</th><th>대상</th>{showPrice && <th>가격</th>}<th>형태</th><th>배부</th>{mgmt && <th />}</tr>;
+    ? <tr><th>교재(범위)</th><th>학년</th><th>출판사</th><th>사이트</th><th>종류</th><th>형태</th><th>자료 위치</th><th>배부</th>{mgmt && <th />}</tr>
+    : <tr><th>교재</th><th>구분</th><th>발행처</th><th>유형</th><th>대상</th>{showPrice && <th>가격</th>}<th>형태</th><th>자료 위치</th><th>배부</th>{mgmt && <th />}</tr>;
   const parts = curPath ? curPath.split('/') : [];
   const table = <div className="tablewrap"><table className="tbl" style={{ minWidth: site ? 760 : 880 }}><thead>{head}</thead>
-    <tbody>{list.map(row)}{!list.length && <tr><td colSpan={9} className="empty">찾는 교재가 없습니다.</td></tr>}</tbody></table></div>;
+    <tbody>{list.map(row)}{!list.length && <tr><td colSpan={10} className="empty">찾는 교재가 없습니다.</td></tr>}</tbody></table></div>;
 
   return <>
     {pick && <div className="detail"><Link className="close" to="/materials/stock">닫기</Link>
       <h3>{pick.name}{mgmt && <> <button className="btn ghost" type="button" style={{ height: 32, padding: '0 12px', fontSize: 13, marginLeft: 8 }} onClick={() => setEditing(pick)}>수정</button></>}</h3>
       <div className="meta">{metaOf(pick)} · {formatOf(pick)}{pick.paperCount ? ` (종이 ${pick.paperCount}권)` : ''}{mgmt && priceOf(pick) != null ? ` · ${won(priceOf(pick)!)}` : ''}{pick.memo ? ` · ${pick.memo}` : ''}</div>
+      <div className="meta" id="bloc-detail">자료 위치: {(pick.locations ?? []).length ? (pick.locations ?? []).join(' · ') : '아직 적지 않았어요'}{pick.locationNote ? ` · ${pick.locationNote}` : ''}</div>
       <div className="who">{(recipients.get(pick.id) ?? []).map((r) => <span className="chip" key={r.studentId}><StudentName name={r.name} level={r.level} /><small>{r.school} · {r.ctx === 'regular' ? '일반' : '내신'}</small>{r.done && <em>배부 완료</em>}</span>)}
         {!(recipients.get(pick.id) ?? []).length && <span className="muted">배부할 학생이 아직 없습니다.</span>}</div></div>}
     {pickId > 0 && !pick && <p className="empty" role="alert">찾는 교재가 없어요. <Link to="/materials/stock">교재 목록으로</Link></p>}
@@ -138,6 +142,7 @@ export default function BookListPage() {
         <select className="sel" id="bsrc" aria-label="발행처" value={source} onChange={(e) => setSource(e.target.value)}><option value="all">발행처 전체</option>{sources.map((s) => <option key={s}>{s}</option>)}</select>
         <select className="sel" id="btype" aria-label="유형" value={type} onChange={(e) => setType(e.target.value)}><option value="all">유형 전체</option>{typeList.map((s) => <option key={s}>{s}</option>)}</select></>}
       <select className="sel" id="bfmt" aria-label="형태" value={fmt} onChange={(e) => setFmt(e.target.value)}><option value="all">형태 전체</option>{['종이만', 'PDF만', '둘 다'].map((s) => <option key={s}>{s}</option>)}</select>
+      <select className="sel" id="bloc" aria-label="자료 위치" value={loc} onChange={(e) => setLoc(e.target.value)}><option value="all">위치 전체</option>{BOOK_LOCATIONS.map((s) => <option key={s}>{s}</option>)}<option value="none">위치 미정</option></select>
     </div>
     {site ? <div className="split">
       <aside className="tree" id="tree" aria-label="사이트교재 분류"><BookTree root={tree} open={shownOpen} path={curPath} onToggle={toggle} onSelect={(k) => setPath(k)} /></aside>
