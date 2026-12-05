@@ -1,6 +1,6 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastContainer } from 'react-toastify';
+import { Slide, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import './styles/acadesk.css';
 
@@ -37,7 +37,7 @@ export default function App() {
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
-          <ToastContainer position="bottom-right" autoClose={3000} closeOnClick pauseOnFocusLoss={false} theme="light" />
+          <ToastContainer position="bottom-center" autoClose={2800} closeOnClick pauseOnFocusLoss={false} hideProgressBar closeButton={false} transition={Slide} theme="dark" limit={3} />
         </HashRouter>
       </AuthProvider>
     </QueryClientProvider>

@@ -807,3 +807,20 @@ button.kchip:hover { outline: 2px solid var(--blue); }
 .rngnew small { color: var(--ink-soft); }
 .rngnew .rr { display: flex; align-items: center; gap: 4px; }
 .rngnew .in.dt { width: 132px; }
+
+/* 알림(토스트): 목업의 어두운 알약 모양. 가운데 아래에 잠깐 떴다가 사라집니다. */
+.Toastify { --toastify-toast-width: auto; --toastify-toast-min-height: 0; --toastify-font-family: inherit; }
+.Toastify__toast-container--bottom-center { width: auto; max-width: min(92vw, 560px); bottom: 24px; padding: 0; }
+.Toastify__toast {
+  min-height: 0; margin-bottom: 8px; padding: 11px 18px; border-radius: 12px;
+  background: var(--ink); color: #fff; font-size: 14px; line-height: 1.45; font-weight: 500;
+  box-shadow: 0 8px 24px rgba(40, 40, 38, .22); cursor: pointer;
+}
+.Toastify__toast-body { padding: 0; margin: 0; gap: 10px; align-items: center; }
+.Toastify__toast-icon { width: 18px; margin-inline-end: 10px; }
+.Toastify__toast-icon svg { width: 18px; height: 18px; }
+.Toastify__toast--success .Toastify__toast-icon svg { fill: var(--blue); }
+.Toastify__toast--error .Toastify__toast-icon svg { fill: #FF8E8E; }
+.Toastify__toast--info .Toastify__toast-icon svg { fill: #9CD7FF; }
+.Toastify__toast--warning .Toastify__toast-icon svg { fill: #FFC46B; }
+@media (max-width: 600px) { .Toastify__toast-container--bottom-center { bottom: 12px; } }
