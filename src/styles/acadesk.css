@@ -803,3 +803,7 @@ button.chip:hover { background: #D6EEFF; }
 button.kchip { cursor: pointer; }
 button.kchip:hover { outline: 2px solid var(--blue); }
 .kindhint { margin: 0 0 8px; font-size: 13px; color: var(--ink-soft); }
+.rngnew { display: grid; gap: 6px; justify-items: start; }
+.rngnew small { color: var(--ink-soft); }
+.rngnew .rr { display: flex; align-items: center; gap: 4px; }
+.rngnew .in.dt { width: 132px; }

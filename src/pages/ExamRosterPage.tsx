@@ -7,6 +7,7 @@ import { studentsApi } from '../services/studentsApi';
 import { useBooks, useExamNow } from '../hooks/useMaterials';
 import { EXAM_CATS, EXAM_GRADES, RANGE_KINDS, RANGE_SHORT, rangeKey, termName, termOrder } from '../lib/books';
 import { examsApi } from '../services/examsApi';
+import { addDays, parseTerm, todayYmd } from '../lib/exam';
 import { LEVEL_NAME } from '../lib/student';
 import BookPicker from '../components/BookPicker';
 import StudentName from '../components/StudentName';
@@ -94,6 +95,12 @@ export default function ExamRosterPage() {
     mutationFn: (v: { r: ExamRow; rangeKind: RangeKind }) => booksApi.setExamKind({ studentId: v.r.studentId, bookId: v.r.book.id, term: term!, rangeKind: v.rangeKind }),
     onSettled: refresh, onError: (e) => toast.error(messageOf(e)),
   });
+  // 시험 날짜가 아직 없는 학교·학년은 날짜를 먼저 등록해야 시험범위를 적을 수 있어요.
+  const createSchedule = useMutation({
+    mutationFn: (v: { school: string; grade: string; startDate: string; endDate: string }) => examsApi.create({ ...parseTerm(term!), ...v }),
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['exams'] }); toast.success('시험 날짜를 등록했어요. 이제 시험범위를 적을 수 있어요.'); },
+    onError: (e) => toast.error(messageOf(e)),
+  });
   const saveRange = useMutation({
     mutationFn: (v: { id: number; k: RangeKind; text: string }) => examsApi.update(v.id, { [rangeKey(v.k)]: v.text }),
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['exams'] }); },
@@ -130,13 +137,13 @@ export default function ExamRosterPage() {
       {!past && <button className="btn-edit" id="editBtn" type="button" aria-pressed={editing} onClick={() => setEditing((v) => !v)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg><span>{editing ? '편집 완료' : '편집'}</span></button>}
     </div>
-    {editing && !past && <p className="kindhint">{kind === 'all' ? '전체 보기에서 추가한 교재는 교과서로 들어가요. 교재 옆 교/모/부 버튼을 누르면 구분이 바뀌어요. 모의고사·부교재만 따로 보려면 위에서 구분을 골라 주세요.' : `${kind} 구분으로 보고 있어요. 여기서 추가하는 교재는 ${kind}용으로 들어가요.`}</p>}
+    {editing && !past && <p className="kindhint">{kind === 'all' ? '전체 보기에서 추가한 교재는 교과서로 들어가요. 교재 옆 교/모/부 버튼을 누르면 구분이 바뀌어요. 모의고사·부교재만 따로 보려면 위에서 구분을 골라 주세요. 시험범위는 학교 줄의 시험범위 칸에서 바로 적어요.' : `${kind} 구분으로 보고 있어요. 여기서 추가하는 교재는 ${kind}용으로 들어가요.`}</p>}
     <div className={`tablewrap${editing ? ' editing' : ''}`} id="mxwrap">
       {roster.isLoading && <p className="empty">불러오는 중...</p>}
       {!roster.isLoading && !groups.length && <div className="empty">{g} 내신 대상 학생이 없습니다.</div>}
       {groups.length > 0 && <table className="tbl mx"><thead><tr><th>학교</th><th>시험범위</th><th>이름</th>{cats.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>
         {groups.flatMap((grp) => grp.rows.map((p, ri) => <tr key={p.id} className={p.id === hl ? 'hl' : ''} ref={p.id === hl ? hlRef : undefined}>
-          {ri === 0 && <><td className="sch" rowSpan={grp.rows.length}>{schoolLabel(p)}</td><td className="rng" rowSpan={grp.rows.length}><RangeCell sch={scheduleOf(grp.school, g)} kinds={shownKinds} editing={editing && !past} onSave={(id, k, text) => saveRange.mutate({ id, k, text })} /></td></>}
+          {ri === 0 && <><td className="sch" rowSpan={grp.rows.length}>{schoolLabel(p)}</td><td className="rng" rowSpan={grp.rows.length}><RangeCell sch={scheduleOf(grp.school, g)} kinds={shownKinds} editing={editing && !past} busy={createSchedule.isPending} onCreate={(startDate, endDate) => createSchedule.mutate({ school: grp.school, grade: g, startDate, endDate })} onSave={(id, k, text) => saveRange.mutate({ id, k, text })} /></td></>}
           <td className="nmc"><button type="button" className="nmbtn" onClick={() => setOpen(p.id)}><StudentName name={p.name} level={p.level} /></button></td>
           {cats.map((c) => {
             const list = cell(p, c);
@@ -168,11 +175,18 @@ export default function ExamRosterPage() {
 }
 
 // 시험범위 칸: 보기 모드에서는 구분별 범위를 보여 주고, 편집 모드에서는 바로 고칠 수 있습니다.
-function RangeCell({ sch, kinds, editing, onSave }: {
+function RangeCell({ sch, kinds, editing, busy, onCreate, onSave }: {
   sch: { id: number; rangeText: string; rangeMock: string; rangeSub: string; updatedAt: string } | undefined;
-  kinds: readonly RangeKind[]; editing: boolean; onSave: (id: number, k: RangeKind, text: string) => void;
+  kinds: readonly RangeKind[]; editing: boolean; busy: boolean; onCreate: (start: string, end: string) => void; onSave: (id: number, k: RangeKind, text: string) => void;
 }) {
-  if (!sch) return <span className="dash">—</span>;
+  const [d, setD] = useState({ start: todayYmd(), end: addDays(todayYmd(), 2) });
+  if (!sch) {
+    if (!editing) return <span className="dash">—</span>;
+    return <div className="rngnew"><small>시험 날짜를 먼저 등록해 주세요.</small>
+      <div className="rr"><input type="date" className="in dt" aria-label="시험 시작일" value={d.start} onChange={(e) => setD({ start: e.target.value, end: e.target.value > d.end ? addDays(e.target.value, 2) : d.end })} />
+        <span>~</span><input type="date" className="in dt" aria-label="시험 마지막 날" value={d.end} min={d.start} onChange={(e) => setD({ ...d, end: e.target.value })} /></div>
+      <button type="button" className="btn sm" disabled={busy || !d.start || !d.end} onClick={() => onCreate(d.start, d.end)}>{busy ? '등록하는 중...' : '날짜 등록'}</button></div>;
+  }
   if (editing) return <>{kinds.map((k) => { const key = rangeKey(k); return <label key={`${k}-${sch.updatedAt}`} className="rngin"><span>{k}</span>
     <input type="text" className="in" style={{ height: 30 }} maxLength={200} defaultValue={sch[key]} aria-label={`${k} 시험범위`}
       onBlur={(e) => { const t = e.target.value.trim(); if (t !== sch[key]) onSave(sch.id, k, t); }} /></label>; })}</>;
