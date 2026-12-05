@@ -48,6 +48,7 @@ export interface ClassItem {
 }
 
 export type ExamKind = '중간' | '기말';
+export type RangeKind = '교과서' | '모의고사' | '부교재';
 export interface ExamSchedule {
   id: number;
   school: string;
@@ -58,7 +59,9 @@ export interface ExamSchedule {
   startDate: string;
   endDate: string;
   englishDate: string | null;
-  rangeText: string;
+  rangeText: string;   // 교과서 범위
+  rangeMock: string;   // 모의고사 범위
+  rangeSub: string;    // 부교재 범위
   updatedAt: string;
 }
 export interface ExamTerm { academicYear: number; semester: 1 | 2; examKind: ExamKind }
@@ -69,6 +72,8 @@ export interface ExamInput extends ExamTerm {
   endDate: string;
   englishDate?: string | null;
   rangeText?: string;
+  rangeMock?: string;
+  rangeSub?: string;
 }
 
 export interface SnapshotSummary {
@@ -154,6 +159,7 @@ export interface ExamRow {
   isActive: boolean;
   level: Level;
   category: string;
+  rangeKind: RangeKind;  // 교과서 · 모의고사 · 부교재 중 어느 시험범위용 교재인지
   done: boolean;
   book: BookBrief;
   label: string;         // 칸에 적는 이름(통합본이면 시리즈 이름)
@@ -166,7 +172,7 @@ export interface ExamStatus {
 }
 export interface StudentMaterials {
   regular: { classId: number; className: string; books: { id: number; name: string; done: boolean }[] }[];
-  exam: { term: string; category: string; done: boolean; book: { id: number; name: string } }[];
+  exam: { term: string; category: string; rangeKind: RangeKind; done: boolean; book: { id: number; name: string } }[];
 }
 
 // 시간표: 요일 묶음 → 세로 칸(반) · 시간 줄 → 칸(옆 반과 합칠 수 있음, 〃 위와 같음)
@@ -176,7 +182,7 @@ export interface TtRow { id: number; label: string; position: number; cells: TtC
 export interface TtColumn { classId: number; name: string; room: string; position: number; teachers: TeacherRef[]; mine: boolean }
 export interface TtGroup { days: string; columns: TtColumn[]; rows: TtRow[] }
 export interface Timetable { groups: TtGroup[]; hasBaseline: boolean }
-export interface TeacherItem { id: number; name: string; title: string; isActive: boolean }
+export interface TeacherItem { id: number; name: string; title: string; isActive: boolean; profileId?: string | null }
 
 // 진도 입력
 export interface ProgressEntry { att: '' | '지각' | '결석'; book: string; range: string; hw: string; memo: string }

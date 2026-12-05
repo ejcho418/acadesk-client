@@ -4,6 +4,9 @@ import { toast } from 'react-toastify';
 import Modal from '../components/Modal';
 import { useAuth } from '../contexts/AuthContext';
 import { usersApi, type StaffUser } from '../services/usersApi';
+import { timetableApi } from '../services/timetableApi';
+import TeacherRoster from '../components/TeacherRoster';
+import type { TeacherItem } from '../types/domain';
 import type { Role } from '../types/auth';
 import { messageOf } from '../utils/errorMessage';
 
@@ -26,6 +29,8 @@ export default function SetMembersPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['users'], queryFn: usersApi.list });
+  const tq = useQuery({ queryKey: ['teachers'], queryFn: timetableApi.teachers });
+  const teachers = (tq.data ?? []).filter((t) => t.isActive);
   const [adding, setAdding] = useState(false);
   const [drop, setDrop] = useState<StaffUser | null>(null);
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['users'] }), qc.invalidateQueries({ queryKey: ['teachers'] })]);
@@ -56,10 +61,11 @@ export default function SetMembersPage() {
           <td className="muted">{lastSeen(m.lastSignInAt)}</td>
           <td className="r">{!me && <button className="btn ghost sm" type="button" onClick={() => setDrop(m)}>계정 삭제</button>}</td></tr>; })}
       </tbody></table></div></section>
+    <TeacherRoster users={all} />
     <section className="card"><h2>Authority Level별로 할 수 있는 일</h2>
       <table className="perm"><thead><tr><th /><th>원장님</th><th>실장님</th><th>선생님</th></tr></thead><tbody>
         {PERMS.map(([t, a, b, c]) => <tr key={t}><td>{t}</td>{[a, b, c].map((v, i) => <td key={i} className={v ? 'y' : 'n'}>{v ? '●' : '—'}</td>)}</tr>)}</tbody></table></section>
-    {adding && <AddMember onClose={() => setAdding(false)} onDone={refresh} />}
+    {adding && <AddMember teachers={teachers} onClose={() => setAdding(false)} onDone={refresh} />}
     {drop && <Modal title={`${drop.name}님의 계정을 삭제할까요?`} titleId="dropT" className="narrow" onClose={() => setDrop(null)}>
       <div className="bd"><p style={{ margin: 0 }}>이 계정으로는 더 이상 로그인할 수 없어요. 그 사람이 남긴 기록(진도·수납 등)은 그대로 있어요.</p></div>
       <div className="mfoot"><button className="btn ghost" type="button" onClick={() => setDrop(null)}>취소</button>
@@ -67,15 +73,20 @@ export default function SetMembersPage() {
   </div>;
 }
 
-function AddMember({ onClose, onDone }: { onClose: () => void; onDone: () => Promise<unknown> }) {
+function AddMember({ teachers, onClose, onDone }: { teachers: TeacherItem[]; onClose: () => void; onDone: () => Promise<unknown> }) {
   const [f, setF] = useState({ name: '', email: '', password: '', role: 'teacher' as Role });
   const [err, setErr] = useState('');
+  // 시간표에 같은 이름의 선생님이 아직 연결 전이면 그 선생님을 먼저 골라 둡니다.
+  const [picked, setPicked] = useState<string | null>(null);
+  const free = teachers.filter((t) => !t.profileId);
+  const teacherId = picked ?? String(free.find((t) => t.name === f.name.trim())?.id ?? '');
   const add = useMutation({
     mutationFn: () => {
       if (!f.name.trim()) throw new Error('이름을 입력해 주세요.');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) throw new Error('이메일을 올바르게 적어 주세요.');
       if (f.password.length < 8 || !/[A-Za-z]/.test(f.password) || !/\d/.test(f.password)) throw new Error('처음 비밀번호는 8자 이상, 영문과 숫자를 포함해 주세요.');
-      return usersApi.create({ name: f.name.trim(), email: f.email.trim(), password: f.password, roles: [f.role] });
+      return usersApi.create({ name: f.name.trim(), email: f.email.trim(), password: f.password, roles: [f.role] })
+        .then(async (u) => { if (teacherId) await timetableApi.linkTeacher(Number(teacherId), u.id); return u; });
     },
     onSuccess: async (u) => { await onDone(); toast.success(`${u.name}님의 계정을 만들었어요.`); onClose(); },
     onError: (e) => setErr(messageOf(e)),
@@ -89,6 +100,10 @@ function AddMember({ onClose, onDone }: { onClose: () => void; onDone: () => Pro
         <div className="fld"><label htmlFor="m-pw">처음 비밀번호</label><input className="in" id="m-pw" type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
         <div className="fld"><label htmlFor="m-role">Authority Level</label>
           <select className="in" id="m-role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>{LEVELS.map(([r, t]) => <option key={r} value={r}>{t}</option>)}</select></div>
+        <div className="fld"><label htmlFor="m-teacher">시간표 선생님</label>
+          <select className="in" id="m-teacher" value={teacherId} onChange={(e) => setPicked(e.target.value)}>
+            <option value="">연결 안 함</option>{free.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+          <small className="muted">선생님 계정은 연결된 선생님의 반만 볼 수 있어요.</small></div>
       </div></div>
       <div className="mfoot"><div className="errmsg" role="alert">{err}</div>
         <button className="btn ghost" type="button" onClick={onClose}>취소</button>

@@ -1,4 +1,4 @@
-import type { Book } from '../types/domain';
+import type { Book, RangeKind } from '../types/domain';
 
 export const KINDS = ['정규발행교재', '사이트교재'] as const;
 export const BOOK_TYPES = ['분석지', '최다빈출', '워크북', '변형문제', '기출·예상', '문법', '수능·EBS', '최다오답', '문법공략', '최종모의고사', '수능특강', '올림포스', '리딩 파워'];
@@ -11,6 +11,10 @@ export const EXAM_CATS: Record<string, string[]> = {
   고2: ['분석지', '워크북', '변형문제'],
   고3: ['분석지'],
 };
+// 내신 시험범위와 배부 교재의 구분: 고등은 교과서·모의고사·부교재를 함께 내는 학교가 있어요.
+export const RANGE_KINDS: RangeKind[] = ['교과서', '모의고사', '부교재'];
+export const RANGE_SHORT: Record<RangeKind, string> = { 교과서: '교', 모의고사: '모', 부교재: '부' };
+export const rangeKey = (k: RangeKind) => (k === '교과서' ? 'rangeText' : k === '모의고사' ? 'rangeMock' : 'rangeSub') as 'rangeText' | 'rangeMock' | 'rangeSub';
 export const EXAM_GRADES = Object.keys(EXAM_CATS);
 
 export const isSite = (b: Pick<Book, 'kind'>) => b.kind === '사이트교재';

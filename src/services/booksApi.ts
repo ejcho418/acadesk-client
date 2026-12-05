@@ -1,7 +1,7 @@
 import { authApi } from './http';
 import type { ApiResponse } from '../types';
 import type {
-  Book, BookInput, ClassBook, ClassHandouts, ExamRoster, ExamStatus, ExamRow, StudentMaterials,
+  Book, BookInput, ClassBook, RangeKind, ClassHandouts, ExamRoster, ExamStatus, ExamRow, StudentMaterials,
 } from '../types/domain';
 
 type ClassBooks = ApiResponse<{ books: ClassBook[] }>;
@@ -32,9 +32,13 @@ export const booksApi = {
     (await authApi.get<ApiResponse<ExamRoster>>('/api/handouts/exam', { params: term ? { term } : {} })).data.data,
   examStatus: async (term?: string) =>
     (await authApi.get<ApiResponse<ExamStatus>>('/api/handouts/status', { params: term ? { term } : {} })).data.data,
-  addExam: async (input: { studentId: number; term: string; category: string } & ({ bookId: number } | { bookName: string })) =>
+  addExam: async (input: { studentId: number; term: string; category: string; rangeKind?: RangeKind } & ({ bookId: number } | { bookName: string })) =>
     (await authApi.post<ApiResponse<{ item: Pick<ExamRow, 'category' | 'done' | 'book' | 'label'> }>>('/api/handouts/exam', input)).data.data.item,
   setExamDone: async (input: { studentId: number; bookId: number; term: string; done: boolean }) => {
+    await authApi.put('/api/handouts/exam', input);
+  },
+  // 이 교재가 교과서 · 모의고사 · 부교재 중 어느 시험범위용인지 바꿉니다.
+  setExamKind: async (input: { studentId: number; bookId: number; term: string; rangeKind: RangeKind }) => {
     await authApi.put('/api/handouts/exam', input);
   },
   removeExam: async (params: { studentId: number; bookId: number; term: string }) => {

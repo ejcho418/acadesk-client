@@ -8,8 +8,11 @@ import { GRADES } from '../lib/student';
 import {
   KINDS, addDays, byTermDesc, currentTerm, gapDays, mdLabel, parseTerm, termKey, termLabel, termsOf, todayYmd,
 } from '../lib/exam';
+import { RANGE_KINDS, rangeKey } from '../lib/books';
 import { messageOf } from '../utils/errorMessage';
-import type { ExamKind, ExamSchedule, ExamTerm } from '../types/domain';
+import type { ExamKind, ExamSchedule, ExamTerm, RangeKind } from '../types/domain';
+
+const RANGE_HINT: Record<RangeKind, string> = { 교과서: '예) 5~6과', 모의고사: '예) 2025년 9월', 부교재: '예) 올림포스 1~3강' };
 
 const MAX_SPAN = 30;
 const gradeIndex = (g: string) => GRADES.indexOf(g);
@@ -79,7 +82,7 @@ export default function ExamSchedulePage() {
     {!inTerm.length && <CopyFromPrevious term={term} terms={terms} rows={rows} onDone={refresh} />}
 
     {inTerm.length > 0 && <div className="tablewrap"><table className="tbl ptbl" style={{ minWidth: 1040 }}>
-      <thead><tr><th>학년</th><th>학교</th><th>시험 시작</th><th>시험 끝</th><th className="r">기간</th><th>영어 시험일</th><th style={{ minWidth: 200 }}>시험범위</th><th className="r">학생</th><th /></tr></thead>
+      <thead><tr><th>학년</th><th>학교</th><th>시험 시작</th><th>시험 끝</th><th className="r">기간</th><th>영어 시험일</th><th style={{ minWidth: 260 }}>시험범위 (교과서 · 모의고사 · 부교재)</th><th className="r">학생</th><th /></tr></thead>
       <tbody>
         {shown.map((r) => <ExamRow key={`${r.id}-${r.updatedAt}`} r={r} count={headcount(r)} busy={save.isPending || remove.isPending}
           onSave={(patch) => save.mutate({ id: r.id, patch })} onDelete={() => remove.mutate(r.id)} />)}
@@ -92,7 +95,7 @@ export default function ExamSchedulePage() {
 
 function ExamRow({ r, count, busy, onSave, onDelete }: {
   r: ExamSchedule; count: number; busy: boolean;
-  onSave: (patch: { startDate?: string; endDate?: string; englishDate?: string | null; rangeText?: string }) => void; onDelete: () => void;
+  onSave: (patch: { startDate?: string; endDate?: string; englishDate?: string | null; rangeText?: string; rangeMock?: string; rangeSub?: string }) => void; onDelete: () => void;
 }) {
   const [v, setV] = useState({ start: r.startDate, end: r.endDate, eng: r.englishDate ?? '' });
   const [confirm, setConfirm] = useState(false);
@@ -121,8 +124,9 @@ function ExamRow({ r, count, busy, onSave, onDelete }: {
     <td className="r"><span className={`pbadge ${days >= 3 && days <= 4 ? 'dim' : 'no'}`}>{days}일</span></td>
     <td><select className="in dt" aria-label={`${label} 영어 시험일`} value={v.eng} onChange={(e) => commit({ ...v, eng: e.target.value })}>
       <option value="">정하지 않음</option>{options.map((d) => <option key={d} value={d}>{mdLabel(d)}</option>)}</select></td>
-    <td><input type="text" className="in" style={{ height: 36 }} maxLength={200} defaultValue={r.rangeText} placeholder="예) 5~6과" aria-label={`${label} 시험범위`}
-      onBlur={(e) => { const t = e.target.value.trim(); if (t !== r.rangeText) onSave({ rangeText: t }); }} /></td>
+    <td><div className="rngs">{RANGE_KINDS.map((k) => { const key = rangeKey(k); return <label key={k} className="rngin"><span>{k}</span>
+      <input type="text" className="in" style={{ height: 32 }} maxLength={200} defaultValue={r[key]} placeholder={RANGE_HINT[k]} aria-label={`${label} ${k} 시험범위`}
+        onBlur={(e) => { const t = e.target.value.trim(); if (t !== r[key]) onSave({ [key]: t }); }} /></label>; })}</div></td>
     <td className="r">{count}명</td>
     <td className="r">{confirm
       ? <span className="inl"><button className="btn danger sm" type="button" disabled={busy} onClick={onDelete}>지우기</button><button className="btn ghost sm" type="button" onClick={() => setConfirm(false)}>취소</button></span>

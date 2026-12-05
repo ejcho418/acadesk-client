@@ -143,11 +143,12 @@ function MatPanel({ q, go }: { q: { data?: StudentMaterials; isLoading: boolean;
   return <div className="mat-list">
     {terms.map((t) => {
       const list = exam.filter((e) => e.term === t);
-      const cats = [...new Set(list.map((e) => e.category))];
+      const multi = list.some((e) => e.rangeKind !== '교과서');   // 모의고사·부교재가 있으면 구분을 앞에 붙여요
+      const cats = [...new Set(list.map((e) => `${e.rangeKind}|${e.category}`))];
       const done = list.filter((e) => e.done).length;
       return <section key={t}><h4>{termLabel(parseTerm(t))} 내신</h4>
         <div className="prog" role="img" aria-label={`배부 ${done}/${list.length}`}><i style={{ width: `${list.length ? (done / list.length) * 100 : 0}%` }} /></div>
-        {cats.map((c) => <div className="cat" key={c}><b>{c}</b><div className="cellmats">{list.filter((e) => e.category === c).map((e) => book(e.book, e.done))}</div></div>)}
+        {cats.map((c) => { const [kind = '', cat = ''] = c.split('|'); return <div className="cat" key={c}><b>{multi ? `${kind} · ${cat}` : cat}</b><div className="cellmats">{list.filter((e) => `${e.rangeKind}|${e.category}` === c).map((e) => book(e.book, e.done))}</div></div>; })}
         <p className="note">{done}/{list.length}권 받았어요.</p></section>;
     })}
     {reg.map((c) => {

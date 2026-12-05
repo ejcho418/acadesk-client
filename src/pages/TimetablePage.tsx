@@ -54,7 +54,7 @@ export default function TimetablePage() {
 
   if (tt.isLoading) return <p className="empty">불러오는 중...</p>;
   if (tt.isError) return <p className="empty" role="alert">{messageOf(tt.error)}</p>;
-  if (!group) return <p className="empty">볼 수 있는 시간표가 아직 없어요. 선생님 계정은 원장님이 시간표의 선생님과 연결해야 담당 반이 보여요.</p>;
+  if (!group) return <p className="empty">볼 수 있는 시간표가 아직 없어요. 선생님 계정은 원장님이 설정의 구성원 화면에서 선생님 명단과 연결해야 담당 반이 보여요.</p>;
 
   const cols = group.columns;
   const colAt = (id: number) => Math.max(0, cols.findIndex((c) => c.classId === id));
@@ -78,7 +78,7 @@ export default function TimetablePage() {
     <div className={`tt ${edit ? 'editing' : ''}`} style={{ gridTemplateColumns: `${edit ? 112 : 72}px repeat(${cols.length}, minmax(${edit ? 280 : 230}px, 1fr))` }}>
       <div className="h">시간</div>
       {cols.map((c) => edit
-        ? <ColumnHead key={c.classId} col={c} teachers={teachers.data ?? []} act={act} />
+        ? <ColumnHead key={c.classId} col={c} teachers={(teachers.data ?? []).filter((t) => t.isActive)} act={act} />
         : <div className="h" key={c.classId}>{whoOf(c)}<small>@{c.room || '교실 미정'}</small></div>)}
       {group.rows.map((row) => {
         const used = row.cells.some((c) => c.students.length > 0);
