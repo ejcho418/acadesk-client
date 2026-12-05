@@ -115,7 +115,6 @@ export function SecurityPage() {
 }
 
 const SWITCHES: { id: string; title: string; sub: string; def: boolean; mgmt?: boolean }[] = [
-  { id: 'n1', title: '가입 승인 요청', sub: '새 구성원이 가입을 요청하면 알려줘요.', def: true, mgmt: true },
   { id: 'n2', title: '미납 발생', sub: '청구서 납부 기한이 지나면 알려줘요.', def: true, mgmt: true },
   { id: 'n3', title: '시험 일정', sub: '내신 시험 7일 전에 알려줘요.', def: true },
   { id: 'n4', title: '교재 배부', sub: '시험 전에 아직 못 받은 학생이 있으면 알려줘요.', def: true },

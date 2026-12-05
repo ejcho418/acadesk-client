@@ -31,11 +31,11 @@ export default function AppShell() {
   }, [open]);
 
   if (!user) return null;
-  // 역할이 아직 없는 계정은 원장의 승인을 기다리는 화면만 봅니다.
+  // 회원가입은 없고 원장이 계정을 만들지만, Authority Level이 비어 있는 계정은 안내 화면만 봅니다.
   if (!hasAnyRole(user)) {
     return <div className="wait"><img src="/acadesk-logo.png" alt="아카데스크" />
-      <h1>승인을 기다리고 있어요</h1>
-      <p>{user.name}님의 계정은 아직 Authority Level이 정해지지 않았습니다. 원장님이 Authority Level을 정해 주면 바로 쓸 수 있어요.</p>
+      <h1>아직 쓸 수 있는 권한이 없어요</h1>
+      <p>{user.name}님의 계정은 아직 Authority Level이 정해지지 않았습니다. 원장님께 Authority Level을 정해 달라고 말씀해 주세요.</p>
       <button className="btn ghost" type="button" onClick={() => void logout()}>로그아웃</button></div>;
   }
 

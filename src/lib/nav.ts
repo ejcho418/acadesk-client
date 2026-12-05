@@ -44,7 +44,7 @@ export const MYPAGE: MenuItem[] = [
 ];
 export const SETTINGS: MenuItem[] = [
   { id: 'academy', name: '학원 정보', icon: 'building', access: 'owner', desc: '학원 이름, 연락처, 로고와 학년도를 정합니다.' },
-  { id: 'members', name: '구성원·승인', icon: 'users', access: 'owner', desc: '계정을 만들고 Authority Level을 정합니다.' },
+  { id: 'members', name: '구성원', icon: 'users', access: 'owner', desc: '계정을 만들고 Authority Level을 정합니다.' },
   { id: 'rooms', name: '교실·시간', icon: 'door', access: 'owner', desc: '시간표에 쓰는 교실, 요일 묶음, 시작 시간을 정합니다.' },
   { id: 'billing', name: '수납 설정', icon: 'card', access: 'owner', desc: '학년별 교육비, 제휴 할인, 청구 문구를 정합니다.' },
   { id: 'catalog', name: '교재 기준', icon: 'book', access: 'owner', desc: '교재 분류에 쓰는 사이트·출판사·종류 목록을 관리합니다.' },

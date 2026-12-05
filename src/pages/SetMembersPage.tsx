@@ -12,7 +12,7 @@ const top = (roles: Role[]): Role | '' => (roles.includes('owner') ? 'owner' : r
 const label = (r: Role) => LEVELS.find((x) => x[0] === r)![1];
 const PERMS: [string, boolean, boolean, boolean][] = [
   ['학생·시간표·교재 보기', true, true, true], ['학생 수준(high·mid·low) 보기·바꾸기', true, true, true], ['학생 등록·엑셀 업로드·교재 등록', true, true, false],
-  ['결제(금액·청구서·미납) 보기', true, true, false], ['구성원 승인·Authority Level 바꾸기', true, false, false], ['학원 설정', true, false, false],
+  ['결제(금액·청구서·미납) 보기', true, true, false], ['구성원 계정 만들기·Authority Level 바꾸기', true, false, false], ['학원 설정', true, false, false],
 ];
 function lastSeen(iso: string | null) {
   if (!iso) return '아직 없음';
@@ -21,12 +21,11 @@ function lastSeen(iso: string | null) {
   return days <= 0 ? '오늘' : days === 1 ? '어제' : days < 7 ? `${days}일 전` : `${d.getMonth() + 1}월 ${d.getDate()}일`;
 }
 
-// 설정 > 구성원·승인: 가입 승인, Authority Level 바꾸기, 계정 추가·정리
+// 설정 > 구성원: 계정 추가, Authority Level 바꾸기, 계정 정리 (회원가입은 없고 원장이 계정을 만듭니다)
 export default function SetMembersPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['users'], queryFn: usersApi.list });
-  const [pickRole, setPickRole] = useState<Record<string, Role>>({});
   const [adding, setAdding] = useState(false);
   const [drop, setDrop] = useState<StaffUser | null>(null);
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['users'] }), qc.invalidateQueries({ queryKey: ['teachers'] })]);
@@ -35,31 +34,16 @@ export default function SetMembersPage() {
     onSuccess: async (_x, { u, r }) => { await refresh(); toast.success(`${u.name}님의 Authority Level을 ${label(r)}으로 바꿨어요.`); },
     onError: (e) => toast.error(messageOf(e)),
   });
-  const approve = useMutation({
-    mutationFn: ({ u, r }: { u: StaffUser; r: Role }) => usersApi.changeRoles(u.id, [r]),
-    onSuccess: async (_x, { u, r }) => { await refresh(); toast.success(`${u.name}님을 ${label(r)}으로 승인했어요.`); },
-    onError: (e) => toast.error(messageOf(e)),
-  });
   const remove = useMutation({
     mutationFn: (u: StaffUser) => usersApi.deactivate(u.id),
     onSuccess: async (_x, u) => { setDrop(null); await refresh(); toast.success(`${u.name}님의 계정을 정리했어요.`); },
     onError: (e) => { setDrop(null); toast.error(messageOf(e)); },
   });
   const all = q.data ?? [];
-  const pending = all.filter((u) => u.roles.length === 0);
-  const members = all.filter((u) => u.roles.length > 0);
+  const members = all;
   if (q.isLoading) return <p className="empty">불러오는 중...</p>;
   if (q.isError) return <p className="empty" role="alert">{messageOf(q.error)}</p>;
   return <div className="stack">
-    <section className="card"><h2>가입 승인 대기{pending.length > 0 && <span className="pcnt">{pending.length}</span>}</h2>
-      <p className="muted" style={{ margin: '0 0 12px', display: pending.length ? 'block' : 'none' }}>Authority Level을 정하고 승인하면 바로 쓸 수 있어요.</p>
-      {pending.length
-        ? <div className="pend">{pending.map((p) => <div className="p" key={p.id}><div className="who"><b>{p.name}</b><small>{p.email}{p.phone ? ` · ${p.phone}` : ''} · {new Date(p.createdAt).getMonth() + 1}월 {new Date(p.createdAt).getDate()}일 요청</small></div>
-          <select aria-label={`${p.name} Authority Level`} value={pickRole[p.id] ?? 'teacher'} onChange={(e) => setPickRole((x) => ({ ...x, [p.id]: e.target.value as Role }))}>
-            <option value="teacher">{label('teacher')}</option><option value="manager">{label('manager')}</option></select>
-          <button className="btn sm" type="button" disabled={approve.isPending} onClick={() => approve.mutate({ u: p, r: pickRole[p.id] ?? 'teacher' })}>승인</button>
-          <button className="btn ghost sm" type="button" disabled={remove.isPending} onClick={() => remove.mutate(p)}>거절</button></div>)}</div>
-        : <p className="muted" style={{ margin: 0 }}>대기 중인 가입 요청이 없어요.</p>}</section>
     <section className="card"><div className="dh" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
       <h2 style={{ margin: 0 }}>구성원 <small className="muted" style={{ fontWeight: 400 }}>{members.length}명</small></h2>
       <button className="btn sm" type="button" onClick={() => setAdding(true)}>계정 추가</button></div>
@@ -67,7 +51,7 @@ export default function SetMembersPage() {
         {members.map((m) => { const me = m.id === user?.id; return <tr key={m.id}>
           <td><b>{m.name}</b>{me && <> <span className="tag">나</span></>}</td><td className="muted">{m.email}</td>
           <td><select className="rsel" aria-label={`${m.name} Authority Level`} value={top(m.roles)} disabled={me || roles.isPending}
-            onChange={(e) => roles.mutate({ u: m, r: e.target.value as Role })}>{LEVELS.map(([r, t]) => <option key={r} value={r}>{t}</option>)}</select>
+            onChange={(e) => roles.mutate({ u: m, r: e.target.value as Role })}>{m.roles.length === 0 && <option value="" disabled>정해 주세요</option>}{LEVELS.map(([r, t]) => <option key={r} value={r}>{t}</option>)}</select>
             {m.roles.length > 1 && <small className="muted"> 겸임 {m.roles.filter((r) => r !== top(m.roles)).map(label).join('·')}</small>}</td>
           <td className="muted">{lastSeen(m.lastSignInAt)}</td>
           <td className="r">{!me && <button className="btn ghost sm" type="button" onClick={() => setDrop(m)}>계정 삭제</button>}</td></tr>; })}
