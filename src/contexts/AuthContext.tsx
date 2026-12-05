@@ -52,8 +52,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     let alive = true;
     let generation = 0;
     let previousUserId: string | undefined;
-    const applySession = async (session: Session | null) => {
+    // 프로필을 이미 서버에서 확인한 사용자 ID입니다. 창으로 돌아올 때 SDK가 같은 세션으로 SIGNED_IN을 다시 보내므로,
+    // 같은 사용자면 화면을 가리거나 /me를 다시 부르지 않습니다(느린 서버에서 로딩 화면이 반복되던 문제).
+    let verifiedUserId: string | undefined;
+    const applySession = async (session: Session | null, event?: string) => {
       if (!alive) return;
+      if (session && session.user.id === verifiedUserId && event !== 'USER_UPDATED') return;
+      const silent = Boolean(session && session.user.id === verifiedUserId);   // USER_UPDATED: 화면은 그대로 두고 프로필만 새로 읽음
       // 나중에 시작한 요청이 있으면 먼저 시작한 느린 응답은 화면에 반영하지 않습니다.
       const ticket = ++generation;
       if (session?.user.id !== previousUserId) {
@@ -62,11 +67,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         previousUserId = session?.user.id;
       }
       if (!session) {
+        verifiedUserId = undefined;
         setUser(null);
         setLoading(false);
         return;
       }
-      setLoading(true);
+      if (!silent) setLoading(true);
       try {
         // [이론: 인증 결과] 브라우저에 세션이 남아 있어도 그 값만으로 앱 사용자를 확정하지 않습니다.
         // /me가 토큰을 검증해 확인한 사용자에 연결된 프로필을 화면의 사용자 상태로 사용합니다.
@@ -74,22 +80,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (alive && ticket === generation) {
           setUser(response.data.user);
           setAuthError("");
+          verifiedUserId = session.user.id;
         }
       } catch (error) {
         if (alive && ticket === generation) {
+          verifiedUserId = undefined;
           setUser(null);
           setAuthError(messageOf(error));
         }
       } finally {
-        if (alive && ticket === generation) setLoading(false);
+        if (alive && ticket === generation && !silent) setLoading(false);
       }
     };
     // Auth 콜백의 SDK 잠금 밖에서 프로필을 읽습니다.
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       setTimeout(() => {
-        void applySession(session);
+        void applySession(session, event);
       }, 0);
     });
     supabase.auth.getSession().then(({ data, error }) => {
