@@ -9,6 +9,8 @@ export const studentsApi = {
     (await authApi.get<ApiResponse<{ student: Student }>>(`/api/students/${id}`)).data.data.student,
   create: async (input: StudentInput) =>
     (await authApi.post<ApiResponse<{ student: Student }>>('/api/students', input)).data.data.student,
+  createMany: async (students: StudentInput[]) =>
+    (await authApi.post<ApiResponse<{ created: number }>>('/api/students/bulk', { students })).data.data.created,
   update: async (id: number, input: Partial<StudentInput> & { isActive?: boolean; leftOn?: string }) =>
     (await authApi.put<ApiResponse<{ student: Student }>>(`/api/students/${id}`, input)).data.data.student,
 };

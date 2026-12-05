@@ -5,6 +5,8 @@ export interface AppUser {
   email: string;
   name: string;
   roles: Role[];
+  phone: string;
+  notify: Record<string, boolean>;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

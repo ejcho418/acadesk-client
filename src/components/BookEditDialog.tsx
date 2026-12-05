@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { booksApi } from '../services/booksApi';
-import { BOOK_TYPES, LEVELS_SCHOOL, isSite, siteName } from '../lib/books';
+import { useBookTypes } from '../hooks/useAcademy';
+import { LEVELS_SCHOOL, isSite, siteName } from '../lib/books';
 import { messageOf } from '../utils/errorMessage';
 import type { Book, BookLevel } from '../types/domain';
 
@@ -15,7 +16,8 @@ export default function BookEditDialog({ book, onClose, onDone }: { book: Book; 
   const ref = useRef<HTMLDivElement>(null);
   const site = isSite(book);
   const hasYM = !!book.year;
-  const types = BOOK_TYPES.includes(book.type) ? BOOK_TYPES : [...BOOK_TYPES, book.type];
+  const base = useBookTypes();
+  const types = base.includes(book.type) ? base : [...base, book.type];
   const [f, setF] = useState({
     name: book.name, level: (book.level || '중등') as string, grade: book.grade, publisher: book.publisher, source: book.source, type: book.type,
     range: book.range, year: book.year ?? 2026, month: book.month ?? 1, term: book.term ?? 0, price: book.price && book.price > 0 ? String(book.price) : '',

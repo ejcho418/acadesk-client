@@ -9,7 +9,8 @@ import { isManager } from '../utils/roles';
 import BookTree from '../components/BookTree';
 import BookEditDialog from '../components/BookEditDialog';
 import StudentName from '../components/StudentName';
-import { BOOK_TYPES, buildTree, formatOf, inPath, isSite, pathOf, priceOf, targetOf } from '../lib/books';
+import { useBookTypes } from '../hooks/useAcademy';
+import { buildTree, formatOf, inPath, isSite, pathOf, priceOf, targetOf } from '../lib/books';
 import { messageOf } from '../utils/errorMessage';
 import type { Book, ExamStatus } from '../types/domain';
 
@@ -27,6 +28,8 @@ export default function BookListPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const books = useBooks();
+  const baseTypes = useBookTypes();
+  const typeList = useMemo(() => [...new Set([...baseTypes, ...(books.data ?? []).map((b) => b.type).filter(Boolean)])], [baseTypes, books.data]);
   const { now } = useExamNow();
   const status = useQuery({ queryKey: ['handouts', 'status', now], queryFn: () => booksApi.examStatus(now ?? undefined), enabled: now !== null });
   const pickId = Number(params.bookId) || 0;
@@ -139,7 +142,7 @@ export default function BookListPage() {
     <div className="toolbar">
       {!site && <>
         <select className="sel" id="bsrc" aria-label="발행처" value={source} onChange={(e) => setSource(e.target.value)}><option value="all">발행처 전체</option>{sources.map((s) => <option key={s}>{s}</option>)}</select>
-        <select className="sel" id="btype" aria-label="유형" value={type} onChange={(e) => setType(e.target.value)}><option value="all">유형 전체</option>{BOOK_TYPES.map((s) => <option key={s}>{s}</option>)}</select></>}
+        <select className="sel" id="btype" aria-label="유형" value={type} onChange={(e) => setType(e.target.value)}><option value="all">유형 전체</option>{typeList.map((s) => <option key={s}>{s}</option>)}</select></>}
       <select className="sel" id="bfmt" aria-label="형태" value={fmt} onChange={(e) => setFmt(e.target.value)}><option value="all">형태 전체</option>{['종이만', 'PDF만', '둘 다'].map((s) => <option key={s}>{s}</option>)}</select>
     </div>
     {site ? <div className="split">

@@ -4,10 +4,10 @@ import { paymentsApi } from '../services/paymentsApi';
 import { messageOf } from '../utils/errorMessage';
 import type { Bill } from '../types/domain';
 
-export const usePaySettings = () => useQuery({ queryKey: ['pay', 'settings'], queryFn: paymentsApi.settings });
+export const usePaySettings = (enabled = true) => useQuery({ queryKey: ['pay', 'settings'], queryFn: paymentsApi.settings, enabled });
 export const useInvoices = (month: string) => useQuery({ queryKey: ['pay', 'invoices', month], queryFn: () => paymentsApi.invoices(month) });
-export const usePayLines = (from: string, to: string, studentId?: number) =>
-  useQuery({ queryKey: ['pay', 'lines', from, to, studentId ?? 0], queryFn: () => paymentsApi.lines(from, to, studentId) });
+export const usePayLines = (from: string, to: string, studentId?: number, enabled = true) =>
+  useQuery({ queryKey: ['pay', 'lines', from, to, studentId ?? 0], queryFn: () => paymentsApi.lines(from, to, studentId), enabled });
 
 // 결제 데이터를 바꾼 뒤에는 결제 화면 전체(청구서·줄 목록·학생 팝업)를 다시 불러옵니다.
 export function usePayRefresh() {

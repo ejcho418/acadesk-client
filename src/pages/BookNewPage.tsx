@@ -5,9 +5,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { booksApi } from '../services/booksApi';
 import { useBooks } from '../hooks/useMaterials';
-import { BOOK_TYPES, KINDS, LEVELS_SCHOOL, siteName } from '../lib/books';
+import { KINDS, LEVELS_SCHOOL, siteName } from '../lib/books';
 import { messageOf } from '../utils/errorMessage';
 import type { BookInput, BookKind } from '../types/domain';
+import { useAcademy, useBookTypes } from '../hooks/useAcademy';
 
 const YEARS = [2026, 2025, 2024, 2023, 2022];
 
@@ -17,14 +18,17 @@ export default function BookNewPage() {
   const books = useBooks();
   const [kind, setKind] = useState<BookKind>('사이트교재');
   const [f, setF] = useState({
-    level: '중등', grade: 1, publisher: '', year: 2026, month: 1, source: '', type: BOOK_TYPES[0]!, range: '',
-    name: '', src: '', ptype: BOOK_TYPES[0]!, plevel: '중등', price: '', paper: false, count: 0, pdf: true, memo: '',
+    level: '중등', grade: 1, publisher: '', year: 2026, month: 1, source: '', type: '', range: '',
+    name: '', src: '', ptype: '', plevel: '중등', price: '', paper: false, count: 0, pdf: true, memo: '',
   });
   const [err, setErr] = useState('');
+  const types = useBookTypes();
+  const academy = useAcademy().data;
+  const typeOf = (v: string) => (types.includes(v) ? v : types[0] ?? '');
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   const uniq = (k: 'publisher' | 'source', kd: BookKind) => [...new Set((books.data ?? []).filter((b) => b.kind === kd).map((b) => b[k]).filter(Boolean))];
-  const pubs = useMemo(() => uniq('publisher', '사이트교재'), [books.data]); // eslint-disable-line react-hooks/exhaustive-deps
-  const sites = useMemo(() => uniq('source', '사이트교재'), [books.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pubs = useMemo(() => [...new Set([...(academy?.bookPublishers ?? []), ...uniq('publisher', '사이트교재')])], [books.data, academy]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sites = useMemo(() => [...new Set([...(academy?.bookSites ?? []), ...uniq('source', '사이트교재')])], [books.data, academy]); // eslint-disable-line react-hooks/exhaustive-deps
   const srcs = useMemo(() => uniq('source', '정규발행교재'), [books.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const site = kind === '사이트교재';
   const mock = f.publisher.trim() === '모의고사';
@@ -42,12 +46,12 @@ export default function BookNewPage() {
     if (site) {
       if (!f.publisher.trim() || !f.source.trim() || (!f.range.trim() && !mock)) return setErr('출판사, 사이트, 범위를 모두 입력해 주세요. (모의고사는 연도·월이 범위를 대신합니다)');
       setErr('');
-      create.mutate({ ...common, kind, level: f.level as BookInput['level'], grade: f.grade, publisher: f.publisher.trim(), source: f.source.trim(), type: f.type, range: f.range.trim(), ...(mock ? { year: f.year, month: f.month } : {}) });
+      create.mutate({ ...common, kind, level: f.level as BookInput['level'], grade: f.grade, publisher: f.publisher.trim(), source: f.source.trim(), type: typeOf(f.type), range: f.range.trim(), ...(mock ? { year: f.year, month: f.month } : {}) });
     } else {
       if (!f.name.trim()) return setErr('교재 이름을 입력해 주세요.');
       const price = Math.round(Number(f.price) || 0);
       setErr('');
-      create.mutate({ ...common, kind, name: f.name.trim(), source: f.src.trim(), type: f.ptype, level: f.plevel as BookInput['level'], ...(price > 0 ? { price } : {}) });
+      create.mutate({ ...common, kind, name: f.name.trim(), source: f.src.trim(), type: typeOf(f.ptype), level: f.plevel as BookInput['level'], ...(price > 0 ? { price } : {}) });
     }
   };
   return <form className="form" onSubmit={submit} noValidate>
@@ -67,7 +71,7 @@ export default function BookNewPage() {
       <div className="two">
         <div className="fld"><label htmlFor="f-site">사이트</label><input type="text" id="f-site" list="siteList" maxLength={80} placeholder="예) 너른터" value={f.source} onChange={(e) => set('source', e.target.value)} />
           <datalist id="siteList">{sites.map((s) => <option key={s} value={s} />)}</datalist></div>
-        <div className="fld"><label htmlFor="f-type">종류</label><select id="f-type" value={f.type} onChange={(e) => set('type', e.target.value)}>{BOOK_TYPES.map((t) => <option key={t}>{t}</option>)}</select></div>
+        <div className="fld"><label htmlFor="f-type">종류</label><select id="f-type" value={typeOf(f.type)} onChange={(e) => set('type', e.target.value)}>{types.map((t) => <option key={t}>{t}</option>)}</select></div>
       </div>
       <div className="fld"><label htmlFor="f-range">{mock ? '범위 (선택)' : '범위'}</label><input type="text" id="f-range" maxLength={120} placeholder={mock ? '예) 변형 · 분석' : '예) 5~6과'} value={f.range} onChange={(e) => set('range', e.target.value)} />
         <div className="hint">교재 이름: {preview || '(입력하면 자동으로 만들어집니다)'}</div></div>
@@ -76,7 +80,7 @@ export default function BookNewPage() {
       <div className="two">
         <div className="fld"><label htmlFor="f-src">발행처 (출판사)</label><input type="text" id="f-src" list="srcList" maxLength={80} value={f.src} onChange={(e) => set('src', e.target.value)} />
           <datalist id="srcList">{srcs.map((s) => <option key={s} value={s} />)}</datalist></div>
-        <div className="fld"><label htmlFor="f-ptype">유형</label><select id="f-ptype" value={f.ptype} onChange={(e) => set('ptype', e.target.value)}>{BOOK_TYPES.map((t) => <option key={t}>{t}</option>)}</select></div>
+        <div className="fld"><label htmlFor="f-ptype">유형</label><select id="f-ptype" value={typeOf(f.ptype)} onChange={(e) => set('ptype', e.target.value)}>{types.map((t) => <option key={t}>{t}</option>)}</select></div>
       </div>
       <div className="fld"><label htmlFor="f-plevel">대상</label><select id="f-plevel" value={f.plevel} onChange={(e) => set('plevel', e.target.value)}>{LEVELS_SCHOOL.map((x) => <option key={x}>{x}</option>)}</select></div>
       <div className="fld"><label htmlFor="f-price">가격 (원)</label><input type="number" id="f-price" inputMode="numeric" min={0} step={500} placeholder="예) 25000 (선택)" value={f.price} onChange={(e) => set('price', e.target.value)} /></div>

@@ -9,8 +9,8 @@ function lock(on: boolean) {
 const FOCUSABLE = 'button, input, select, textarea, a[href]';
 
 // 공용 팝업: 열면 첫 칸에 초점, Esc로 닫기, Tab이 팝업 안에서만 돌기, 닫으면 눌렀던 곳으로 초점을 돌려줍니다.
-export default function Modal({ title, titleId, className = '', onClose, children, head, footer }: {
-  title: ReactNode; titleId: string; className?: string; onClose: () => void; children: ReactNode; head?: ReactNode; footer?: ReactNode;
+export default function Modal({ title, titleId, className = '', onClose, children, head, footer, actions }: {
+  title: ReactNode; titleId: string; className?: string; onClose: () => void; children: ReactNode; head?: ReactNode; footer?: ReactNode; actions?: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -34,6 +34,7 @@ export default function Modal({ title, titleId, className = '', onClose, childre
   return <div className="backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={ref} onKeyDown={onKey}>
       <div className="mhead"><div className="ttl"><h2 id={titleId}>{title}</h2>{head}</div>
+        {actions}
         <button className="xbtn" type="button" aria-label="닫기" onClick={onClose}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
       {children}
       {footer}

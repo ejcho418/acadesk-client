@@ -39,13 +39,16 @@ export const PAYMENTS: MenuItem[] = [
 ];
 export const MYPAGE: MenuItem[] = [
   { id: 'profile', name: '내 정보', icon: 'user', desc: '이름과 연락처를 확인하고 바꿉니다.' },
-  { id: 'security', name: '계정·보안', icon: 'lock', desc: '비밀번호를 바꿉니다.' },
+  { id: 'security', name: '계정·보안', icon: 'lock', desc: '비밀번호, 로그인된 기기, 탈퇴를 관리합니다.' },
+  { id: 'notify', name: '알림', icon: 'bell', desc: '받을 알림과 받는 방법을 고릅니다.' },
 ];
 export const SETTINGS: MenuItem[] = [
   { id: 'academy', name: '학원 정보', icon: 'building', access: 'owner', desc: '학원 이름, 연락처, 로고와 학년도를 정합니다.' },
   { id: 'members', name: '구성원·승인', icon: 'users', access: 'owner', desc: '계정을 만들고 Authority Level을 정합니다.' },
   { id: 'rooms', name: '교실·시간', icon: 'door', access: 'owner', desc: '시간표에 쓰는 교실, 요일 묶음, 시작 시간을 정합니다.' },
   { id: 'billing', name: '수납 설정', icon: 'card', access: 'owner', desc: '학년별 교육비, 제휴 할인, 청구 문구를 정합니다.' },
+  { id: 'catalog', name: '교재 기준', icon: 'book', access: 'owner', desc: '교재 분류에 쓰는 사이트·출판사·종류 목록을 관리합니다.' },
+  { id: 'data', name: '데이터 관리', icon: 'db', access: 'owner', desc: '엑셀로 내보내고 가져오고, 백업합니다.' },
 ];
 export const TABS: Tab[] = [
   { id: 'students', name: '학생' },
@@ -62,7 +65,7 @@ export const MENUS: Record<string, MenuItem[]> = {
 // 지금 실제로 동작하는 화면. 나머지는 "만드는 중" 안내가 보입니다.
 export const READY = new Set(['students/list', 'students/new', 'students/history', 'classes/timetable', 'classes/schedule', 'classes/handout', 'classes/roster', 'classes/progress',
   'materials/stock', 'materials/new', 'materials/handout', 'payments/dashboard', 'payments/invoice', 'payments/message', 'payments/unpaid', 'payments/history',
-  'settings/billing', 'mypage/profile', 'mypage/security']);
+  'settings/billing', 'settings/academy', 'settings/members', 'settings/rooms', 'settings/catalog', 'settings/data', 'mypage/profile', 'mypage/security', 'mypage/notify', 'students/import']);
 
 export type Mode = 'regular' | 'exam';
 export const MODE_KEY = 'acadesk.classMode';

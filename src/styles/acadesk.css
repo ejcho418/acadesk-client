@@ -99,8 +99,8 @@ a { color: inherit; text-decoration: none; }
 .menu button:hover { background: var(--sky); }
 
 /* ───────── 본문 영역 ───────── */
-.body { flex: 1; display: grid; grid-template-columns: var(--side-w) 1fr; min-height: 0; }
-.body.no-side { grid-template-columns: 1fr; }
+.body { flex: 1; display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 0; }
+.body.no-side { grid-template-columns: minmax(0, 1fr); }
 .body.no-side .side { display: none; }
 
 .side {
@@ -168,7 +168,7 @@ h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.3px; }
 .btn-edit:hover { background: var(--sky); }
 .btn-edit[aria-pressed="true"] { background: var(--ink); color: #fff; }
 
-.tablewrap { border: 1px solid var(--line); border-radius: 14px; overflow: auto; background: var(--white); }
+.tablewrap { position: relative; border: 1px solid var(--line); border-radius: 14px; overflow: auto; background: var(--white); }
 table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 860px; }
 .tbl th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--ink-soft); padding: 10px 14px; background: var(--cream); border-bottom: 1px solid var(--line); white-space: nowrap; }
 .tbl td { padding: 11px 14px; border-bottom: 1px solid #F4F1EA; vertical-align: middle; }
@@ -182,7 +182,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 
 .empty { padding: 40px; text-align: center; color: var(--ink-soft); }
 
 /* 시간표 */
-.tt { display: grid; border: 1px solid var(--line); border-radius: 14px; overflow: auto; background: var(--white); }
+.tt { position: relative; display: grid; border: 1px solid var(--line); border-radius: 14px; overflow: auto; background: var(--white); }
 .tt > div { padding: 12px 14px; border-right: 1px solid #F4F1EA; border-bottom: 1px solid #F4F1EA; min-width: 0; }
 .tt .h { background: var(--cream); border-bottom: 1px solid var(--line); font-weight: 700; }
 .tt .h small { display: block; font-weight: 500; color: var(--ink-soft); font-size: 12.5px; }
@@ -316,7 +316,7 @@ td .small { display: block; font-size: 12.5px; color: var(--ink-soft); font-weig
   .search { order: 5; flex: 1 1 100%; max-width: none; }
   .mainnav { order: 4; margin-left: 0; flex: 1 1 100%; overflow-x: auto; }
   .profile { margin-left: auto; }
-  .body, .body.no-side { grid-template-columns: 1fr; }
+  .body, .body.no-side { grid-template-columns: minmax(0, 1fr); }
   .side { flex-direction: row; flex-wrap: wrap; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; }
   .side .seg { width: 100%; margin-bottom: 6px; }
   .side-title, .divider { display: none; }
@@ -328,7 +328,7 @@ td .small { display: block; font-size: 12.5px; color: var(--ink-soft); font-weig
 .tbl.mx .rng { min-width: 190px; max-width: 260px; }
 
 /* ───────── 마이페이지 · 학원 설정 ───────── */
-.stack { display: grid; gap: 18px; max-width: 760px; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; max-width: 760px; }
 .card { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; }
 .card h2 { margin: 0 0 4px; font-size: 17px; letter-spacing: -.2px; }
 .card h2 + :not(.cd) { margin-top: 14px; }
@@ -384,7 +384,7 @@ td .small { display: block; font-size: 12.5px; color: var(--ink-soft); font-weig
 .pend .p { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--cream); border: 1px solid var(--line); }
 .pend .p .who { flex: 1 1 200px; }
 .pend .p .who b { display: block; }
-.pend .p .who small { color: var(--ink-soft); font-size: 13px; }
+.pend .p .who small { color: var(--ink-soft); font-size: 13px; overflow-wrap: anywhere; }
 .pend select, .tbl select.rsel { height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--white); padding: 0 8px; font: inherit; font-size: 14px; }
 .pcnt { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--red); color: #fff; font-size: 12px; font-weight: 700; text-align: center; line-height: 20px; }
 .perm { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -782,3 +782,10 @@ button.chip:hover { background: #D6EEFF; }
 .pgtbl tr.absent-row .in:not(.pa) { opacity: .55; }
 @media (max-width: 760px) { .pgfill { grid-template-columns: 1fr 1fr; } .pgfill b { grid-column: 1 / -1; } }
 .split > div { min-width: 0; }
+
+/* ───────── 설정·마이페이지 ───────── */
+.modal.narrow { max-width: 460px; }
+.modal .bd { padding: 0 28px 8px; }
+.modal .mfoot { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 28px 24px; flex-wrap: wrap; }
+.modal .mfoot .errmsg { flex: 1 1 100%; color: var(--red); font-size: 13.5px; }
+.modal .mfoot .errmsg:empty { display: none; }

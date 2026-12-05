@@ -9,6 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { isManager } from '../utils/roles';
 import StudentName from '../components/StudentName';
 import StudentDialog from '../components/StudentDialog';
+import { useAcademy } from '../hooks/useAcademy';
 import { messageOf } from '../utils/errorMessage';
 import type { Timetable, TtCell, TtColumn, TtGroup, TtStudent } from '../types/domain';
 
@@ -25,6 +26,7 @@ export default function TimetablePage() {
   const [params] = useSearchParams();
   const hl = Number(params.get('hl')) || 0;
   const tt = useQuery({ queryKey: ['timetable'], queryFn: timetableApi.get });
+  const academy = useAcademy(mgmt);
   const [pick, setPick] = useState<string | null>(null);
   const [edit, setEdit] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
@@ -97,9 +99,11 @@ export default function TimetablePage() {
         </RowFragment>;
       })}
     </div>
+    {edit && <><datalist id="ttRooms">{(academy.data?.rooms ?? []).map((r) => <option key={r} value={r} />)}</datalist>
+      <datalist id="ttSlots">{(academy.data?.slots ?? []).map((r) => <option key={r} value={r} />)}</datalist></>}
     {edit && <datalist id="ttDl">{(people.data ?? []).map((p) => <option key={p.id} value={p.name}>{p.school}{p.grade.slice(1)}</option>)}</datalist>}
     {edit && <div className="ttbar">
-      <input className="medit" value={newTime} placeholder="새 줄 시간 (예: 6:00)" aria-label="새 줄 시간" onChange={(e) => setNewTime(e.target.value)}
+      <input className="medit" value={newTime} placeholder="새 줄 시간 (예: 6:00)" aria-label="새 줄 시간" list="ttSlots" onChange={(e) => setNewTime(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('ttAddRow')?.click(); } }} />
       <button type="button" id="ttAddRow" className="pbtn" onClick={() => { const t = newTime.trim(); if (!t) return; void act(() => timetableApi.createRow(day, t)).then((ok) => ok && setNewTime('')); }}>+ 시간 줄 추가</button>
       <span className="grow" />
@@ -175,7 +179,7 @@ function ColumnHead({ col, teachers, act }: {
     <select className="medit" value="" aria-label={`${col.room || '이 반'} 담당 선생님 추가`} onChange={(e) => { const v = Number(e.target.value); if (v) void act(() => timetableApi.updateColumn(col.classId, { teacherIds: [...ids, v] })); }}>
       <option value="">+ 선생님 추가</option>{left.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
     </select>
-    <input className="medit" defaultValue={col.room} key={`${col.classId}:${col.room}`} aria-label={`${whoOf(col)} 교실`} placeholder="교실"
+    <input className="medit" defaultValue={col.room} key={`${col.classId}:${col.room}`} aria-label={`${whoOf(col)} 교실`} placeholder="교실" list="ttRooms"
       onBlur={(e) => { const v = e.target.value.trim(); if (v !== col.room) void act(() => timetableApi.updateColumn(col.classId, { room: v })); }}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
   </div>;

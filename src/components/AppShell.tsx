@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { CLASSES_COMMON, TABS, canAccess, defaultPath, menuFor, saveMode, storedMode } from '../lib/nav';
 import type { Mode } from '../lib/nav';
 import { hasAnyRole, isOwner, roleChip, roleLabel } from '../utils/roles';
+import GlobalSearch from './GlobalSearch';
 import Icon from './Icon';
 
 // 화면 틀: 위쪽 메뉴(탭), 왼쪽 세부 메뉴, 오른쪽 내용. 목업(acadesk-shell.html)과 같은 구조입니다.
@@ -46,19 +46,10 @@ export default function AppShell() {
   if (tab !== 'home' && !page) return <Navigate to={defaultPath(user, tab)} replace />;
   const href = (id: string) => (tab === 'classes' ? `/classes/${mode}/${id}` : `/${tab}/${id}`);
 
-  const search = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const q = String(new FormData(e.currentTarget).get('q') ?? '').trim();
-    navigate(q ? `/students/list?q=${encodeURIComponent(q)}` : '/students/list');
-  };
-
   return <div className="app">
     <header className="topbar">
       <Link className="logo" to="/home" aria-label="아카데스크 홈"><img src="/acadesk-logo.png" alt="aca desk" /></Link>
-      <form className="search" role="search" onSubmit={search}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-        <input type="search" name="q" placeholder="학생 이름·학교 찾기" aria-label="학생 검색" />
-      </form>
+      <GlobalSearch />
       <nav className="mainnav" aria-label="주 메뉴">
         {TABS.filter((t) => canAccess(user, t)).map((t) =>
           <Link key={t.id} to={defaultPath(user, t.id)} aria-current={t.id === tab ? 'page' : undefined}>{t.name}</Link>)}

@@ -17,8 +17,10 @@ export function toCsv(rows: SnapshotStudent[]): string {
     s.partner, s.family.join(', '), s.payMethod, s.payTel, s.level ? LEVEL_NAME[s.level] : ''].map(csvCell).join(','));
   return `${BOM}${[head.map(csvCell).join(','), ...body].join('\r\n')}\r\n`;
 }
-export function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+// 임의의 표(첫 줄은 머리글)를 엑셀에서 열 수 있는 CSV로 만듭니다.
+export const toCsvRows = (rows: (string | number | null)[][]) => `${BOM}${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n`;
+export function download(name: string, text: string, type = 'text/csv;charset=utf-8') {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);

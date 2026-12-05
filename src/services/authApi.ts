@@ -17,9 +17,14 @@ export const authAPIService = {
     const { error } = await requireSupabase().auth.signOut({ scope: 'local' });
     if (error) throw error;
   },
+  // 이 기기를 뺀 다른 모든 기기의 로그인을 끊습니다.
+  logoutOthers: async () => {
+    const { error } = await requireSupabase().auth.signOut({ scope: 'others' });
+    if (error) throw error;
+  },
   // Axios 응답의 .data는 서버 응답 본문입니다. 본문의 data.user는 호출한 쪽에서 읽습니다.
   getCurrentUser: async () => (await authApi.get<ApiResponse<{ user: AppUser }>>('/api/auth/me')).data,
-  updateProfile: async (payload: { name: string }) =>
+  updateProfile: async (payload: { name?: string; phone?: string; notify?: Record<string, boolean> }) =>
     (await authApi.put<ApiResponse<{ user: AppUser }>>('/api/users/profile', payload)).data,
   changePassword: async (currentPassword: string, password: string) => {
     const { error } = await requireSupabase().auth.updateUser({ current_password: currentPassword, password });

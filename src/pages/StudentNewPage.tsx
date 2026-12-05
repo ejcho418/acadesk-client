@@ -127,8 +127,7 @@ export default function StudentNewPage() {
     <section className="card"><h2>제휴 · 가족</h2><div className="fields">
       <div className="fld"><label htmlFor="n-partner">제휴</label>
         <select className="in" id="n-partner" value={f.partner} onChange={(e) => set('partner', e.target.value as Partner)}>
-          <option value="">없음</option><option>싹수학</option><option>형제자매</option></select>
-        <p className="hint">제휴(싹수학)는 초등을 빼고 교육비가 5% 빠져요.</p></div>
+          <option value="">없음</option><option>싹수학</option><option>형제자매</option></select></div>
       <div className="fld"><label>가족 정보</label>
         <ChipEditor items={family} onChange={setFamily} placeholder="이름 관계" />
         <p className="hint">다니는 형제자매를 "이름 관계"로 적어요. (예: 김하나 동생)</p></div>

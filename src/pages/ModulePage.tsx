@@ -15,7 +15,13 @@ import BookHandoutPage from './BookHandoutPage';
 import ClassHandoutPage from './ClassHandoutPage';
 import ExamRosterPage from './ExamRosterPage';
 import ProgressPage from './ProgressPage';
-import { ProfilePage, SecurityPage } from './ProfilePages';
+import { NotifyPage, ProfilePage, SecurityPage } from './ProfilePages';
+import SetAcademyPage from './SetAcademyPage';
+import SetCatalogPage from './SetCatalogPage';
+import SetDataPage from './SetDataPage';
+import StudentImportPage from './StudentImportPage';
+import SetMembersPage from './SetMembersPage';
+import SetRoomsPage from './SetRoomsPage';
 import PayInvoicePage from './PayInvoicePage';
 import PayMessagePage from './PayMessagePage';
 import PayUnpaidPage from './PayUnpaidPage';
@@ -26,6 +32,7 @@ import SetBillingPage from './SetBillingPage';
 const VIEWS: Record<string, ComponentType> = {
   'students/list': StudentListPage,
   'students/new': StudentNewPage,
+  'students/import': StudentImportPage,
   'students/history': SnapshotPage,
   'classes/timetable': TimetablePage,
   'classes/schedule': ExamSchedulePage,
@@ -43,6 +50,12 @@ const VIEWS: Record<string, ComponentType> = {
   'settings/billing': SetBillingPage,
   'mypage/profile': ProfilePage,
   'mypage/security': SecurityPage,
+  'mypage/notify': NotifyPage,
+  'settings/academy': SetAcademyPage,
+  'settings/members': SetMembersPage,
+  'settings/rooms': SetRoomsPage,
+  'settings/catalog': SetCatalogPage,
+  'settings/data': SetDataPage,
 };
 // 구현된 화면과 아직 만들기 전인 화면을 같은 머리글(경로·제목·설명)로 보여 줍니다.
 export default function ModulePage() {

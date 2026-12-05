@@ -215,3 +215,13 @@ export interface InvoiceSaveInput {
   eduAmount?: number | null; eduNote?: string; eduPaid?: boolean; eduPaidOn?: string;
   extras?: { id?: number; label: string; amount: number; paid: boolean; paidOn?: string }[];
 }
+
+// ── 학원 설정 ──
+export interface Academy {
+  name: string; tel: string; biz: string; addr: string; logo: string;
+  academicYear: number; termMonth: 3 | 9;
+  rooms: string[]; daySets: string[]; slots: string[];
+  bookSites: string[]; bookPublishers: string[]; bookTypes: string[];
+}
+export interface PromoteRow { id: number; name: string; school: string; grade: string; to: string }
+export interface PromotePreview { year: number; rows: PromoteRow[]; graduating: number }
