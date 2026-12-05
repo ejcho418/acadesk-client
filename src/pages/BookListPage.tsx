@@ -10,7 +10,7 @@ import BookTree from '../components/BookTree';
 import BookEditDialog from '../components/BookEditDialog';
 import StudentName from '../components/StudentName';
 import { useBookTypes } from '../hooks/useAcademy';
-import { BOOK_LOCATIONS, LOCATION_SHORT, buildTree, formatOf, inPath, isSite, pathOf, priceOf, targetOf } from '../lib/books';
+import { BOOK_LOCATIONS, LOCATION_SHORT, bookTitle, buildTree, formatOf, gradeOf, inPath, isSite, materialOf, pathOf, priceOf, targetOf, unitSuffix, unitsText } from '../lib/books';
 import { messageOf } from '../utils/errorMessage';
 import type { Book } from '../types/domain';
 
@@ -72,7 +72,9 @@ export default function BookListPage() {
   };
   const list = useMemo(() => {
     const rows = all.filter(matches);
-    if (rows.length && rows.every((b) => b.year)) rows.sort((a, b) => (b.year! - a.year!) || (b.month! - a.month!));   // 모의고사는 최신 시행순
+    const ko = (x: string, y: string) => x.localeCompare(y, 'ko', { numeric: true });
+    if (rows.length && rows.every((b) => b.year)) rows.sort((a, b) => (b.year! - a.year!) || (b.month! - a.month!) || (a.grade - b.grade) || ko(a.source, b.source) || ko(a.type, b.type));   // 모의고사는 최신 시행순
+    else if (site) rows.sort((a, b) => ko(a.source, b.source) || ko(a.publisher, b.publisher) || (a.grade - b.grade) || ko(bookTitle(a), bookTitle(b)));
     return rows;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [all, curKind, curPath, source, type, fmt, loc, q]);
@@ -89,41 +91,58 @@ export default function BookListPage() {
 
   const showPrice = mgmt && !site;
   const metaOf = (b: Book) => isSite(b)
-    ? `사이트교재 · ${targetOf(b)} · ${b.publisher || '출판사 미분류'} · ${b.source || '사이트 미분류'} · ${b.type}`
+    ? `${materialOf(b)} · ${gradeOf(b)}${b.source ? ` · ${b.source}` : ''}${b.publisher && materialOf(b) !== '모의고사' ? ` · ${b.publisher}` : ''}${b.type ? ` · ${b.type}` : ''}`
     : `정규발행교재 · ${b.source || '발행처 미정'} · ${b.type} · ${targetOf(b)}`;
+  const unitLine = (b: Book) => {
+    const m = materialOf(b), sfx = unitSuffix(m), u = b.units ?? [];
+    if (!sfx) return '';
+    if (!u.length) return `있는 ${sfx}: 아직 적지 않았어요`;
+    const max = Math.max(...u), none = Array.from({ length: max }, (_, i) => i + 1).filter((n) => !u.includes(n));
+    return `있는 ${sfx}: ${unitsText(u, sfx)}${none.length ? ` · 없는 ${sfx}: ${unitsText(none, sfx)}` : ''}`;
+  };
   const toggle = (k: string) => setOpen((p) => { const n = new Set(shownOpen); if (p.has(k) || n.has(k)) n.delete(k); else n.add(k); return n; });
   const changeKind = (k: KindFilter) => { setKind(k); setPath(''); setSource('all'); setType('all'); };
 
+  const shapeCells = (b: Book, p: { n: number; d: number }) => <>
+    <td>{b.paperCount > 0 && <span className="tag">종이 {b.paperCount}권</span>}{b.hasPdf && <span className="tag pdf">PDF</span>}{b.paperCount <= 0 && !b.hasPdf && <span className="muted">—</span>}</td>
+    <td className="locs">{(b.locations ?? []).map((l) => <span className="tag" key={l} title={l}>{LOCATION_SHORT[l] ?? l}</span>)}{!(b.locations ?? []).length && <span className="muted">—</span>}{b.locationNote && <span className="small">{b.locationNote}</span>}</td>
+    <td>{p.n ? <><div className="num" style={{ fontSize: 13 }}>{p.d} / {p.n}명</div><div className="bar"><i style={{ width: `${Math.round((p.d / p.n) * 100)}%` }} /></div></> : <span className="muted">—</span>}</td>
+    {mgmt && <td className="ecell"><button className="btn ghost sm" type="button" aria-label={`${b.name} 수정`} onClick={() => setEditing(b)}>수정</button></td>}
+  </>;
   const row = (b: Book) => {
     const p = progress(b);
-    const siteRow = isSite(b);
+    if (site) {
+      const m = materialOf(b);
+      const un = unitsText(b.units ?? [], unitSuffix(m));
+      return <tr key={b.id} id={`book-${b.id}`} className={b.id === pickId ? 'pick' : ''}>
+        <td className="nw">{b.source || <span className="muted">—</span>}</td>
+        <td className="nw">{m === '교과서' || m === 'EBS 부교재' ? b.publisher : <span className="muted">—</span>}</td>
+        <td className="ttl"><Link to={`/materials/stock/${b.id}`}><b>{bookTitle(b)}</b></Link>{un && <span className="unitchip" title={`있는 ${unitSuffix(m)}: ${un}`}>{un}</span>}{b.memo && <span className="small">{b.memo}</span>}</td>
+        <td className="nw">{gradeOf(b)} · {m}</td>
+        {shapeCells(b, p)}
+      </tr>;
+    }
     return <tr key={b.id} id={`book-${b.id}`} className={b.id === pickId ? 'pick' : ''}>
       <td><Link to={`/materials/stock/${b.id}`}><b>{b.name}</b></Link>{b.memo && <span className="small">{b.memo}</span>}</td>
-      {siteRow
-        ? <><td>{targetOf(b)}</td><td>{b.publisher || '—'}</td><td>{b.source || '—'}</td><td>{b.type}</td></>
-        : <><td><span className="tag">{b.kind}</span></td><td>{b.source || '—'}</td><td>{b.type}</td><td>{targetOf(b)}</td>
-          {showPrice && <td className="pcell"><input className="rp" type="number" inputMode="numeric" min={0} step={500} defaultValue={priceOf(b) ?? ''} placeholder="가격"
-            aria-label={`${b.name} 가격(원)`} key={`${b.id}-${b.price}`}
-            onBlur={(e) => { const v = Math.max(0, Math.round(Number(e.target.value) || 0)); if (v !== (b.price ?? 0)) savePrice.mutate({ b, price: v }); }} /></td>}</>}
-      {siteRow && showPrice && curKind === 'all' && <td className="muted">—</td>}
-      <td>{b.paperCount > 0 && <span className="tag">종이 {b.paperCount}권</span>}{b.hasPdf && <span className="tag pdf">PDF</span>}{b.paperCount <= 0 && !b.hasPdf && <span className="muted">—</span>}</td>
-      <td className="locs">{(b.locations ?? []).map((l) => <span className="tag" key={l} title={l}>{LOCATION_SHORT[l] ?? l}</span>)}{!(b.locations ?? []).length && <span className="muted">—</span>}{b.locationNote && <span className="small">{b.locationNote}</span>}</td>
-      <td>{p.n ? <><div className="num" style={{ fontSize: 13 }}>{p.d} / {p.n}명</div><div className="bar"><i style={{ width: `${Math.round((p.d / p.n) * 100)}%` }} /></div></> : <span className="muted">—</span>}</td>
-      {mgmt && <td className="ecell"><button className="btn ghost" type="button" style={{ height: 34, padding: '0 14px', fontSize: 13, justifyContent: 'center' }}
-        aria-label={`${b.name} 수정`} onClick={() => setEditing(b)}>수정</button></td>}
+      <td><span className="tag">{b.kind}</span></td><td>{b.source || '—'}</td><td>{b.type}</td><td>{targetOf(b)}</td>
+      {showPrice && (isSite(b) ? <td className="muted">—</td> : <td className="pcell"><input className="rp" type="number" inputMode="numeric" min={0} step={500} defaultValue={priceOf(b) ?? ''} placeholder="가격"
+        aria-label={`${b.name} 가격(원)`} key={`${b.id}-${b.price}`}
+        onBlur={(e) => { const v = Math.max(0, Math.round(Number(e.target.value) || 0)); if (v !== (b.price ?? 0)) savePrice.mutate({ b, price: v }); }} /></td>)}
+      {shapeCells(b, p)}
     </tr>;
   };
   const head = site
-    ? <tr><th>교재(범위)</th><th>학년</th><th>출판사</th><th>사이트</th><th>종류</th><th>형태</th><th>자료 위치</th><th>배부</th>{mgmt && <th />}</tr>
+    ? <tr><th>사이트</th><th>출판사</th><th>교재 이름</th><th>학년 · 종류</th><th>형태</th><th>자료 위치</th><th>배부</th>{mgmt && <th />}</tr>
     : <tr><th>교재</th><th>구분</th><th>발행처</th><th>유형</th><th>대상</th>{showPrice && <th>가격</th>}<th>형태</th><th>자료 위치</th><th>배부</th>{mgmt && <th />}</tr>;
   const parts = curPath ? curPath.split('/') : [];
-  const table = <div className="tablewrap"><table className="tbl" style={{ minWidth: site ? 760 : 880 }}><thead>{head}</thead>
+  const table = <div className="tablewrap"><table className="tbl" style={{ minWidth: site ? 640 : 880 }}><thead>{head}</thead>
     <tbody>{list.map(row)}{!list.length && <tr><td colSpan={10} className="empty">찾는 교재가 없습니다.</td></tr>}</tbody></table></div>;
 
   return <>
     {pick && <div className="detail"><Link className="close" to="/materials/stock">닫기</Link>
       <h3>{pick.name}{mgmt && <> <button className="btn ghost" type="button" style={{ height: 32, padding: '0 12px', fontSize: 13, marginLeft: 8 }} onClick={() => setEditing(pick)}>수정</button></>}</h3>
       <div className="meta">{metaOf(pick)} · {formatOf(pick)}{pick.paperCount ? ` (종이 ${pick.paperCount}권)` : ''}{mgmt && priceOf(pick) != null ? ` · ${won(priceOf(pick)!)}` : ''}{pick.memo ? ` · ${pick.memo}` : ''}</div>
+      {unitLine(pick) && <div className="meta" id="unit-detail">{unitLine(pick)}</div>}
       <div className="meta" id="bloc-detail">자료 위치: {(pick.locations ?? []).length ? (pick.locations ?? []).join(' · ') : '아직 적지 않았어요'}{pick.locationNote ? ` · ${pick.locationNote}` : ''}</div>
       <div className="who">{(recipients.get(pick.id) ?? []).map((r) => <span className="chip" key={r.studentId}><StudentName name={r.name} level={r.level} /><small>{r.school} · {r.ctx === 'regular' ? '일반' : '내신'}</small>{r.done && <em>배부 완료</em>}</span>)}
         {!(recipients.get(pick.id) ?? []).length && <span className="muted">배부할 학생이 아직 없습니다.</span>}</div></div>}

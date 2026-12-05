@@ -23,44 +23,80 @@ export const isMockBook = (b: Pick<Book, 'level' | 'publisher'>) => b.level === 
 export const isEbsBook = (b: Pick<Book, 'level' | 'publisher'>) => b.level === '고등' && /^EBS/i.test(b.publisher || '');
 export const mockLabel = (b: Pick<Book, 'year' | 'month'>) => (b.year && b.month ? `${b.year}년 ${b.month}월` : '');
 
+// 사이트교재의 종류: 모의고사 · 교과서 · EBS 부교재 (출판사가 없는 것은 기타)
+export type Material = '모의고사' | '교과서' | 'EBS 부교재' | '기타';
+export const MATERIALS: Material[] = ['모의고사', '교과서', 'EBS 부교재'];
+const MATERIAL_ORDER: string[] = ['모의고사', '교과서', 'EBS 부교재', '기타'];
+export const materialOf = (b: Pick<Book, 'level' | 'publisher'>): Material =>
+  b.publisher === '모의고사' ? '모의고사' : /^EBS/i.test(b.publisher || '') ? 'EBS 부교재' : b.publisher ? '교과서' : '기타';
+// 교과서는 "과", EBS 부교재는 "강" 단위로 파일이 있습니다. 모의고사는 단위가 없습니다.
+export const unitSuffix = (m: Material) => (m === '교과서' ? '과' : m === 'EBS 부교재' ? '강' : '');
+// [1,2,3,4,5,7] → "1~5·7과"
+export function unitsText(units: number[], suffix: string): string {
+  const u = [...new Set(units)].sort((a, b) => a - b);
+  const out: string[] = [];
+  for (let i = 0; i < u.length;) {
+    let j = i;
+    while (j + 1 < u.length && u[j + 1] === u[j]! + 1) j++;
+    out.push(j - i >= 2 ? `${u[i]}~${u[j]}` : u.slice(i, j + 1).join('·'));
+    i = j + 1;
+  }
+  return out.length ? `${out.join('·')}${suffix}` : '';
+}
+// EBS 교재 이름: 출판사에 붙은 시리즈 + 범위 ("EBS 올림포스" + "영어독해기본 1" → "올림포스 영어독해기본 1")
+export const ebsTitle = (b: Pick<Book, 'publisher' | 'range'>) => {
+  const series = (b.publisher || '').replace(/^EBS\s*/i, '').trim();
+  return !series || b.range.startsWith(series) ? b.range : `${series} ${b.range}`.trim();
+};
+// 사이트교재 표의 "교재 이름" 칸
+export const bookTitle = (b: Book): string => {
+  const m = materialOf(b);
+  if (m === '모의고사') return [mockLabel(b), b.type].filter(Boolean).join(' ');
+  if (m === 'EBS 부교재') return ebsTitle(b) || b.type || b.name;
+  if (m === '교과서') return b.range && b.range !== b.type && !b.range.startsWith(b.type) ? `${b.type} ${b.range}` : b.range || b.type || b.name;
+  return b.name;
+};
+export const gradeOf = (b: Pick<Book, 'level' | 'grade'>) => (b.grade ? gradeLabel(b) : b.level || '');
+
 // 서버가 만드는 이름과 같은 규칙입니다(등록 화면의 미리보기용).
-export const siteName = (b: { source: string; level: string; grade: number; publisher: string; year: number | null; month: number | null; range: string }) =>
-  [b.source, b.grade ? gradeLabel(b) : '', b.publisher, mockLabel(b), b.range].filter(Boolean).join(' ');
+export const siteName = (b: { source: string; level: string; grade: number; publisher: string; year: number | null; month: number | null; range: string; type?: string }) =>
+  [b.source, b.grade ? gradeLabel(b) : '', b.publisher, mockLabel(b), b.range || b.type].filter(Boolean).join(' ');
 
 export const targetOf = (b: Book) => !isSite(b)
   ? (b.grade ? `${b.level} ${b.grade}학년${b.term ? ` · ${b.term}학기` : ''}` : b.level)
-  : b.publisher === '모의고사' ? `${b.level} 전학년` : isEbsBook(b) ? b.level : `${b.level} ${b.grade}학년`;
+  : gradeOf(b);
 export const formatOf = (b: Book) => (b.paperCount > 0 && b.hasPdf ? '둘 다' : b.paperCount > 0 ? '종이만' : b.hasPdf ? 'PDF만' : '없음');
 export const priceOf = (b: Book) => (b.kind === '정규발행교재' && (b.price ?? 0) > 0 ? b.price! : null);
 
-/* 사이트교재의 트리 경로
-   중등: 학년 → 교과서(출판사) → 사이트·교재종류
-   고등: 모의고사 → 연도 → 월 → 사이트 / 1·2·3학년 → 교과서(출판사) → 사이트·교재종류 / EBS 교재 → 교재종류 → 사이트 */
+/* 사이트교재의 트리 경로 (마이박스 폴더와 같은 순서)
+   모의고사 → 연도 → 월 → 학년 → 사이트
+   교과서 → 학교급 → 학년 → 출판사 → 사이트
+   EBS 부교재 → 학년 → 교재(올림포스 등) → 사이트
+   기타 → 학교급 → 학년 → 사이트 */
 export const pathOf = (b: Book): string[] => {
-  const site = b.source || '미분류';
+  const site = b.source || '사이트 미정';
   const level = b.level || '분류 없음';
-  if (isMockBook(b)) return [level, '모의고사', b.year ? `${b.year}년` : '연도 미정', b.month ? `${b.month}월` : '월 미정', site];
-  if (isEbsBook(b)) return [level, 'EBS 교재', b.type || '유형 미정', site];
-  return [level, b.grade ? `${b.grade}학년` : '학년 미정', b.publisher || '미분류', `${site} · ${b.type || '유형 미정'}`];
+  const grade = b.grade ? gradeLabel(b) : '학년 미정';
+  const m = materialOf(b);
+  if (m === '모의고사') return ['모의고사', b.year ? `${b.year}년` : '연도 미정', b.month ? `${b.month}월` : '월 미정', grade, site];
+  if (m === 'EBS 부교재') return ['EBS 부교재', grade, b.type || '교재 미정', site];
+  if (m === '교과서') return ['교과서', level, grade, b.publisher, site];
+  return ['기타', level, grade, site];
 };
 // 교재 고르기 팝업의 트리: 사이트교재는 위 경로 앞에 "사이트교재", 정규발행교재는 발행처 → 유형
 export const bookPathOf = (b: Book): string[] => (isSite(b) ? ['사이트교재', ...pathOf(b)] : ['정규발행교재', b.source || '발행처 미정', b.type || '유형 미정']);
 
 export interface TreeNode { label: string; key: string; count: number; kids: TreeNode[] }
 const ko = (a: TreeNode, b: TreeNode) => a.label.localeCompare(b.label, 'ko', { numeric: true });
-const HS = ['모의고사', '1학년', '2학년', '3학년', 'EBS 교재'];
-// 트리 정렬: 중등 → 고등, 고등 안은 모의고사·1~3학년·EBS, 연도·월은 최신순, EBS는 종류 순서, 나머지는 가나다순.
-// picker가 true이면 교재 고르기 팝업의 트리로, 경로 맨 앞에 "사이트교재"/"정규발행교재"가 붙습니다.
+// 트리 정렬: 종류(모의고사·교과서·EBS·기타) → 중등·고등 순, 연도·월은 최신순, 나머지는 가나다·숫자순.
 function makeOrder(picker: boolean) {
-  const base = picker ? '사이트교재/' : '';
-  const mock = `${base}고등/모의고사`;
+  const lv = (x: string) => (LEVELS_SCHOOL as readonly string[]).indexOf(x);
   return (parent: TreeNode, a: TreeNode, b: TreeNode) => {
-    const k = parent.key;
-    if (picker && k === '') return ['사이트교재', '정규발행교재'].indexOf(a.label) - ['사이트교재', '정규발행교재'].indexOf(b.label);
-    if (k === (picker ? '사이트교재' : '')) return (LEVELS_SCHOOL as readonly string[]).indexOf(a.label) - (LEVELS_SCHOOL as readonly string[]).indexOf(b.label);
-    if (k === `${base}고등`) return HS.indexOf(a.label) - HS.indexOf(b.label);
-    if (k === mock || (k.startsWith(`${mock}/`) && /^\d+년$/.test(k.slice(mock.length + 1)))) return parseInt(b.label) - parseInt(a.label);
-    if (k === `${base}고등/EBS 교재`) return BOOK_TYPES.indexOf(a.label) - BOOK_TYPES.indexOf(b.label);
+    if (picker && parent.key === '') return ['사이트교재', '정규발행교재'].indexOf(a.label) - ['사이트교재', '정규발행교재'].indexOf(b.label);
+    const ma = MATERIAL_ORDER.indexOf(a.label), mb = MATERIAL_ORDER.indexOf(b.label);
+    if (ma >= 0 && mb >= 0) return ma - mb;
+    if (lv(a.label) >= 0 && lv(b.label) >= 0) return lv(a.label) - lv(b.label);
+    if (/^\d+[년월]$/.test(a.label) && /^\d+[년월]$/.test(b.label)) return parseInt(b.label) - parseInt(a.label);
     return ko(a, b);
   };
 }

@@ -120,6 +120,7 @@ export interface Book {
   paperCount: number;
   hasPdf: boolean;
   memo: string;
+  units: number[];       // 파일이 있는 과(교과서)·강(EBS) 번호
   locations: string[];   // 자료가 있는 곳(마이박스 개인·공유·로컬 하드)
   locationNote: string;  // 폴더 경로 메모
   series: string;
@@ -142,6 +143,7 @@ export interface BookInput {
   paperCount?: number;
   hasPdf?: boolean;
   memo?: string;
+  units?: number[];
   locations?: string[];
   locationNote?: string;
   series?: string;
