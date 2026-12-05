@@ -91,7 +91,7 @@ export function SecurityPage() {
   });
   const revoke = useMutation({
     mutationFn: authAPIService.revokeSession,
-    onSuccess: async () => { toast.success('그 기기를 로그아웃시켰어요.'); await qc.invalidateQueries({ queryKey: ['sessions'] }); },
+    onSuccess: async () => { toast.success('해당 기기를 로그아웃시켰어요.'); await qc.invalidateQueries({ queryKey: ['sessions'] }); },
     onError: async (e) => { toast.error(messageOf(e)); await qc.invalidateQueries({ queryKey: ['sessions'] }); },
   });
   const leave = useMutation({
