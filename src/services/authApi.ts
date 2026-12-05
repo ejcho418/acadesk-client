@@ -1,7 +1,7 @@
 import { authApi } from './http';
 import { requireSupabase } from '../config/supabase';
 import type { ApiResponse } from '../types';
-import type { AppUser, Credentials } from '../types/auth';
+import type { AppUser, Credentials, DeviceSession } from '../types/auth';
 
 // 계정은 원장이 만들어 주므로 화면에서의 회원가입은 없습니다.
 export const authAPIService = {
@@ -17,6 +17,9 @@ export const authAPIService = {
     const { error } = await requireSupabase().auth.signOut({ scope: 'local' });
     if (error) throw error;
   },
+  // 로그인된 기기 목록과, 그중 한 기기의 로그인 끊기(서버가 Supabase 세션을 읽고 지웁니다)
+  sessions: async () => (await authApi.get<ApiResponse<{ sessions: DeviceSession[] }>>('/api/auth/sessions')).data.data.sessions,
+  revokeSession: async (id: string) => { await authApi.delete(`/api/auth/sessions/${id}`); },
   // 이 기기를 뺀 다른 모든 기기의 로그인을 끊습니다.
   logoutOthers: async () => {
     const { error } = await requireSupabase().auth.signOut({ scope: 'others' });

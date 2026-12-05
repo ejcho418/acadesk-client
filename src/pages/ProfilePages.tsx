@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import Modal from '../components/Modal';
 import { useAuth } from '../contexts/AuthContext';
@@ -55,11 +55,18 @@ export function ProfilePage() {
 }
 
 const rules = (v: string) => ({ len: v.length >= 8, eng: /[A-Za-z]/.test(v), num: /\d/.test(v) });
-const deviceName = () => {
-  const ua = navigator.userAgent;
+// 접속 정보(User-Agent)에서 "Windows · Chrome" 같은 이름을 만듭니다.
+const deviceName = (ua = navigator.userAgent) => {
   const os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '기기';
   const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '브라우저';
   return `${os} · ${br}`;
+};
+const when = (iso: string) => {
+  const d = new Date(iso); if (Number.isNaN(d.getTime())) return '';
+  const min = Math.round((Date.now() - d.getTime()) / 60000);
+  if (min < 2) return '방금 전'; if (min < 60) return `${min}분 전`;
+  if (min < 1440) return `${Math.round(min / 60)}시간 전`;
+  return `${d.getMonth() + 1}월 ${d.getDate()}일`;
 };
 
 export function SecurityPage() {
@@ -75,10 +82,17 @@ export function SecurityPage() {
     onSuccess: () => { setCur(''); setPw(''); setPw2(''); toast.success('비밀번호를 바꿨어요.'); },
     onError: (e) => setMsg(messageOf(e)),
   });
+  const qc = useQueryClient();
+  const devices = useQuery({ queryKey: ['sessions'], queryFn: authAPIService.sessions });
   const others = useMutation({
     mutationFn: authAPIService.logoutOthers,
-    onSuccess: () => toast.success('다른 기기를 모두 로그아웃했어요.'),
+    onSuccess: async () => { toast.success('다른 기기를 모두 로그아웃했어요.'); await qc.invalidateQueries({ queryKey: ['sessions'] }); },
     onError: (e) => toast.error(messageOf(e)),
+  });
+  const revoke = useMutation({
+    mutationFn: authAPIService.revokeSession,
+    onSuccess: async () => { toast.success('그 기기를 로그아웃시켰어요.'); await qc.invalidateQueries({ queryKey: ['sessions'] }); },
+    onError: async (e) => { toast.error(messageOf(e)); await qc.invalidateQueries({ queryKey: ['sessions'] }); },
   });
   const leave = useMutation({
     mutationFn: usersApi.leave,
@@ -102,7 +116,13 @@ export function SecurityPage() {
         <div><button className="btn" type="submit" disabled={change.isPending}>{change.isPending ? '바꾸는 중...' : '비밀번호 변경'}</button></div>
       </form></section>
     <section className="card"><h2>로그인된 기기</h2>
-      <div className="line"><div className="t"><span className="dev"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg><span><b>{deviceName()}</b></span></span><small>이 기기 · 지금 쓰는 중</small></div><span className="tag">현재 기기</span></div>
+      {devices.isLoading && <p className="muted" style={{ margin: 0 }}>불러오는 중...</p>}
+      {devices.isError && <p className="hint" role="alert" style={{ color: 'var(--red)', margin: 0 }}>기기 목록을 불러오지 못했어요. {messageOf(devices.error)}</p>}
+      {devices.data?.length === 0 && <p className="muted" style={{ margin: 0 }}>로그인된 기기가 없어요.</p>}
+      {devices.data?.map((d) => <div className="line" key={d.id}><div className="t"><span className="dev"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg><span><b>{deviceName(d.userAgent)}</b></span></span>
+        <small>{d.current ? '지금 쓰는 기기' : `마지막 사용 ${when(d.lastActiveAt)}`}{d.ip ? ` · 접속 위치(IP) ${d.ip}` : ''}</small></div>
+        {d.current ? <span className="tag">현재 기기</span>
+          : <button className="btn ghost sm" type="button" disabled={revoke.isPending} aria-label={`${deviceName(d.userAgent)} 기기 로그아웃`} onClick={() => revoke.mutate(d.id)}>로그아웃</button>}</div>)}
       <div style={{ marginTop: 16 }}><button className="btn ghost sm" type="button" disabled={others.isPending} onClick={() => others.mutate()}>다른 기기 모두 로그아웃</button></div></section>
     <section className="card"><h2>계정 탈퇴</h2>
       <button className="btn danger sm" type="button" onClick={() => setLeaving(true)}>탈퇴 요청</button>
