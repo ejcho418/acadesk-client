@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { booksApi } from '../services/booksApi';
 import { useBookTypes } from '../hooks/useAcademy';
-import { BOOK_LOCATIONS, LEVELS_SCHOOL, isSite, materialOf } from '../lib/books';
+import { BOOK_LOCATIONS, LEVELS_SCHOOL, isSite, materialOf, unitSuffix } from '../lib/books';
 import { previewName, siteFormFromBook, siteInput } from '../lib/siteBook';
 import type { SiteForm } from '../lib/siteBook';
 import SiteBookFields from './SiteBookFields';
@@ -31,6 +31,7 @@ export default function BookEditDialog({ book, onClose, onDone }: { book: Book; 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   const [err, setErr] = useState('');
   const [arm, setArm] = useState(false);
+  const [applyAll, setApplyAll] = useState(false);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('input,select')?.focus();
@@ -44,7 +45,16 @@ export default function BookEditDialog({ book, onClose, onDone }: { book: Book; 
     mutationFn: () => {
       const paperCount = f.paper ? Math.max(1, f.count || 0) : 0;
       const common = { paperCount, hasPdf: f.pdf, memo: f.memo.trim(), locations: f.locations, locationNote: f.locNote.trim() };
-      if (site) return booksApi.update(book.id, { ...common, ...siteInput({ ...sf, type: types.includes(sf.type) ? sf.type : types[0] ?? '' }) });
+      if (site) {
+        const input = siteInput({ ...sf, type: types.includes(sf.type) ? sf.type : types[0] ?? '' });
+        return booksApi.update(book.id, { ...common, ...input }).then(async (next) => {
+          if (applyAll && sf.material === '교과서') {
+            const sibs = all.filter((x) => x.id !== book.id && isSite(x) && materialOf(x) === '교과서' && x.source === next.source && x.grade === next.grade && x.publisher === next.publisher);
+            await Promise.all(sibs.map((x) => booksApi.update(x.id, { units: sf.units })));
+          }
+          return next;
+        });
+      }
       if (!f.name.trim()) throw new Error('교재 이름을 입력해 주세요.');
       const price = Math.round(Number(f.price) || 0);
       return booksApi.update(book.id, {
@@ -69,6 +79,7 @@ export default function BookEditDialog({ book, onClose, onDone }: { book: Book; 
         {site ? <>
           <SiteBookFields f={sf} set={setS} replace={setSf} types={types} sites={sites} pubs={pubs} id="be" inCls="in" />
           <div className="hint">교재 이름: {preview || '-'}</div>
+          {sf.material === '교과서' && <label className="chk"><input type="checkbox" id="be-applyall" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} /> 같은 사이트·학년·출판사(저자)의 다른 교재에도 이 {unitSuffix('교과서')} 목록 적용</label>}
         </> : <>
           <div className="fld"><label htmlFor="be-name">교재 이름</label><input className="in" id="be-name" value={f.name} onChange={(e) => set('name', e.target.value)} /></div>
           <div className="two">

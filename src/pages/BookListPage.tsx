@@ -80,6 +80,7 @@ export default function BookListPage() {
   }, [all, curKind, curPath, source, type, fmt, loc, q]);
   const sources = useMemo(() => [...new Set(all.filter((b) => curKind === 'all' || b.kind === curKind).map((b) => b.source).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko')), [all, curKind]);
 
+  const [openUnits, setOpenUnits] = useState<Set<number>>(new Set());
   const savePrice = useMutation({
     mutationFn: ({ b, price }: { b: Book; price: number }) => booksApi.update(b.id, { price }),
     onSuccess: async (next) => { await qc.invalidateQueries({ queryKey: ['books'] }); toast.success((next.price ?? 0) > 0 ? `${next.name} 가격을 ${won(next.price!)}으로 저장했어요. 결제의 교재비에도 쓰입니다.` : `${next.name} 가격을 비웠어요.`); },
@@ -113,11 +114,15 @@ export default function BookListPage() {
     const p = progress(b);
     if (site) {
       const m = materialOf(b);
-      const un = unitsText(b.units ?? [], unitSuffix(m));
+      const sfx = unitSuffix(m), u = b.units ?? [], isOpen = openUnits.has(b.id);
       return <tr key={b.id} id={`book-${b.id}`} className={b.id === pickId ? 'pick' : ''}>
         <td className="nw">{b.source || <span className="muted">—</span>}</td>
         <td className="nw">{m === '교과서' || m === 'EBS 부교재' ? b.publisher : <span className="muted">—</span>}</td>
-        <td className="ttl"><Link to={`/materials/stock/${b.id}`}><b>{bookTitle(b)}</b></Link>{un && <span className="unitchip" title={`있는 ${unitSuffix(m)}: ${un}`}>{un}</span>}{b.memo && <span className="small">{b.memo}</span>}</td>
+        <td className="ttl"><Link to={`/materials/stock/${b.id}`}><b>{bookTitle(b)}</b></Link>{b.memo && <span className="small">{b.memo}</span>}</td>
+        <td className="ucell">{!sfx ? <span className="muted">—</span> : u.length ? <>
+          <button type="button" className="unitchip" aria-expanded={isOpen} title={unitLine(b)} onClick={() => setOpenUnits((x) => { const n = new Set(x); if (n.has(b.id)) n.delete(b.id); else n.add(b.id); return n; })}>{unitsText(u, sfx)} <i>{isOpen ? '▴' : '▾'}</i></button>
+          {isOpen && <div className="ugrid" aria-label={`${bookTitle(b)} ${sfx} 목록`}>{Array.from({ length: Math.max(...u) }, (_, i) => i + 1).map((n) => <span key={n} className={u.includes(n) ? 'on' : 'off'}>{n}</span>)}</div>}
+        </> : mgmt ? <button type="button" className="unitadd" onClick={() => setEditing(b)}>＋ {sfx} 입력</button> : <span className="muted">—</span>}</td>
         <td className="nw">{gradeOf(b)} · {m}</td>
         {shapeCells(b, p)}
       </tr>;
@@ -132,10 +137,10 @@ export default function BookListPage() {
     </tr>;
   };
   const head = site
-    ? <tr><th>사이트</th><th>출판사</th><th>교재 이름</th><th>학년 · 종류</th><th>형태</th><th>자료 위치</th><th>배부</th>{mgmt && <th />}</tr>
+    ? <tr><th>사이트</th><th>출판사</th><th>교재 이름</th><th>과 · 강</th><th>학년 · 종류</th><th>형태</th><th>자료 위치</th><th>배부</th>{mgmt && <th />}</tr>
     : <tr><th>교재</th><th>구분</th><th>발행처</th><th>유형</th><th>대상</th>{showPrice && <th>가격</th>}<th>형태</th><th>자료 위치</th><th>배부</th>{mgmt && <th />}</tr>;
   const parts = curPath ? curPath.split('/') : [];
-  const table = <div className="tablewrap"><table className="tbl" style={{ minWidth: site ? 640 : 880 }}><thead>{head}</thead>
+  const table = <div className="tablewrap"><table className="tbl" style={{ minWidth: site ? 700 : 880 }}><thead>{head}</thead>
     <tbody>{list.map(row)}{!list.length && <tr><td colSpan={10} className="empty">찾는 교재가 없습니다.</td></tr>}</tbody></table></div>;
 
   return <>
