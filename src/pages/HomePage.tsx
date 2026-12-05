@@ -158,6 +158,7 @@ export default function HomePage() {
   const tdRef = useRef<HTMLInputElement>(null);
   const addEv = (e: FormEvent) => { e.preventDefault(); const t = evText.trim(); if (!t) return evRef.current?.focus(); setCustom([...custom, { d: sel, t }]); setEvText(''); evRef.current?.focus(); };
   const addTd = (e: FormEvent) => { e.preventDefault(); const t = tdText.trim(); if (!t) return tdRef.current?.focus(); setTodos([...todos, { t, d: false }]); setTdText(''); tdRef.current?.focus(); };
+  useEffect(() => { document.title = '대시보드 · 아카데스크';}, []);
   useEffect(() => { if (!mg) setLayer((l) => (l.bill ? { ...l, bill: false } : l)); }, [mg]);
 
   if (!user) return null;
